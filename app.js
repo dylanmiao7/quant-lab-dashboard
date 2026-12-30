@@ -12,8 +12,8 @@ const $=sel=>document.querySelector(sel);
 const view=$('#view'),dialog=$('#dialog');
 const icons={
  bars:'M3 5h16v3H3zM3 11h11v3H3zM3 17h8v3H3z',
- buy:'M5 19 19 5M6 5h13v13',
- sell:'M5 5l14 14M6 19h13V6',
+ buy:'M5 12h14M12 5v14',
+ sell:'M5 12h14',
 
  chevron:'M6 9l6 6 6-6',
  info:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M12 11v5m0-9v.2',
@@ -28,7 +28,7 @@ const icons={
  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
  share:'M8 8H5v13h14V8h-3M12 15V2M8 6l4-4 4 4',
  calendar:'M4 5h16a1 1 0 0 1 1 1v14H3V6a1 1 0 0 1 1-1ZM7 3v4m10-4v4M3 10h18M7 14h2m3 0h2',
- check:'M5 12l4 4L19 6',arrow:'M5 19 19 5M6 5h13v13',back:'M21 12H3m7-7-7 7 7 7',close:'M6 6l12 12M18 6 6 18',
+ check:'M5 12l4 4L19 6',back:'M21 12H3m7-7-7 7 7 7',close:'M6 6l12 12M18 6 6 18',
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  list:'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12',
  teal:'M4 6v4m0 6v4m-2-10h4v6H2zM12 3v3m-2 0h4v7h-4zM12 13v4M20 4v5m-2 0h4v6h-4zM20 15v4',
@@ -96,7 +96,7 @@ function activity(s){
  const value=p?.nav.at(-1)?.[1];
  return `<section class="panel pad activity">
  <div class="row"><h2>${icon('layers',19)}${t('Paper trading','模拟盘')}</h2>
- <a class="link" href="#/paper/${s.id}">${t('Trade history','交易记录')} ${icon('arrow',15)}</a></div>
+ <a class="link" href="#/paper/${s.id}">${t('Trade history','交易记录')} ${icon('right',15)}</a></div>
  <div class="lastOrder"><div class="left"><span class="symbolIcon">${icon(last?.[1]==='sell'?'sell':'buy',18)}</span><div><b>${label}</b><p>${last?marketTime(last[0])+' ET':s.name}</p></div></div>
  <span class="status ${wait||stale?'waiting':''}">${status}</span></div>
  <dl class="positionStats">${fact(t('Position','持仓'),p?p.holding?s.symbol:t('Cash','空仓'):'—')}${fact(t('Fills','成交次数'),p?.fills.length??'—')}${fact(t('Paper return','模拟收益'),pct(value-1),tint(value-1))}</dl>
@@ -122,14 +122,14 @@ function labHome(items,days){
   const paperValue=value&&!stale?`<b class="${tint(value-1)}">${pct(value-1)}</b>`:`<span class="status ${stale||p?.pending?'waiting':''}">${status}</span>`;
   const values=[pct(s.total),pct(s.annual),pct(s.dd),s.sharpe];
   return `<div class="directoryRow" style="--series:var(--${s.color})">
-   <a class="strategyName" href="#/s/${s.id}"><span class="badge">${icon(s.color,20)}</span>${s.name}${icon('arrow',15)}</a>
+   <a class="strategyName" href="#/s/${s.id}"><span class="badge">${icon(s.color,20)}</span>${s.name}</a>
    ${values.map((v,i)=>`<div class="score"><small>${head[i+1]}</small><b>${v}</b></div>`).join('')}
-   <a class="paperStatus" href="#/paper/${s.id}" aria-label="${s.name} · ${head[5]} · ${value&&!stale?pct(value-1):status}"><small>${head[5]}</small>${paperValue}${icon('right',16)}</a>
+   <a class="paperStatus" href="#/paper/${s.id}" aria-label="${s.name} · ${head[5]} · ${value&&!stale?pct(value-1):status}"><small>${head[5]}</small>${paperValue}</a>
   </div>`;
  }).join('');
  return labHero(t('Quant Research Lab','量化策略实验室'),t('Systematic investing','系统化投资研究'),meta)+
  `<section class="directory panel" aria-label="${t('Strategy comparison','策略对比')}">
- <div class="directoryRow columnNames">${head.map((h,i)=>i===0?`<a class="link" href="#/strategies">${h}${icon('arrow',13)}</a>`:`<span>${h}</span>`).join('')}</div>
+ <div class="directoryRow columnNames">${head.map((h,i)=>i===0?`<a class="link" href="#/strategies">${h}</a>`:`<span>${h}</span>`).join('')}</div>
  ${data}</section>`;
 }
 // Each preview uses the same cumulative returns and dates as its detail chart.
@@ -603,7 +603,7 @@ function paper(id){
  const strategy=localized(item),liveData=reports.get(item.id);
  document.title=strategy.name+t(' · Paper Trading',' · 模拟盘')+' · Quant Lab';
  const title=when=>`<section class="hero paperHero"><div class="kicker"><span></span>${t('Paper trading','模拟盘')}<i></i>Alpaca Paper</div><div class="titleLine"><h1>${strategy.name}</h1>
- <a class="heroLink" href="#/s/${item.id}">${t('Strategy details','策略详情')}${icon('arrow',14)}</a></div>
+ <a class="heroLink" href="#/s/${item.id}">${t('Strategy details','策略详情')}${icon('right',14)}</a></div>
  <div class="date">${icon('clock',15)}${when} · ${t('Virtual funds','虚拟资金')}</div></section>`+picker;
  const refresh=`<button class="soft" data-action="refresh" ${loading?'disabled':''}>${icon('refresh',15)} ${loading?t('Updating…','同步中…'):t('Refresh','刷新')}</button>`;
  if(!liveData){
@@ -630,7 +630,7 @@ function paper(id){
  `<section class="panel empty pendingBox"><span class="badge" style="--series:var(--teal)">${icon('clock',24)}</span>
  <div class="pendingCopy"><h2>${wait&&!p.fills.length?t('First order pending','首笔订单等待成交'):t('Awaiting first close','等待首个收盘估值')}</h2>
  <p>${t('The first closing valuation will show paper and backtest returns side by side.','首个收盘估值更新后，这里将展示模拟盘与同期回测的收益曲线和差额。')}</p></div>
- <a class="paperLink" href="#/s/${item.id}">${t('Explore the backtest','查看历史回测')} ${icon('arrow',16)}</a></section>`;
+ <a class="paperLink" href="#/s/${item.id}">${t('Explore the backtest','查看历史回测')} ${icon('right',16)}</a></section>`;
  view.innerHTML=title(t('Updated ','更新于 ')+marketTime(p.updated)+t(' ET',' 美东'))+
  (stale?`<p class="note feedAlert">${t('Data may be stale','数据可能已过期')}</p>`:'')+
  metrics([[t('Paper return','累计收益'),pct(gain.at(-1)),tint(gain.at(-1))],[t('Max drawdown','最大回撤'),days.length?pct(Math.min(0,...draw)):'—'],[t('Position','持仓状态'),p.holding?t('Long ','持有 ')+item.symbol:t('Cash','空仓')],[t('Open orders','订单状态'),wait?pending:t('None','无挂单')],[t('Fills','成交次数'),p.fills.length]])+

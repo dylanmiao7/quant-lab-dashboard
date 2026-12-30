@@ -235,7 +235,7 @@ document.addEventListener('click',e=>{
   try{localStorage.setItem('ql-language',zh?'zh':'en')}catch{}
   language();render();return
  }
- if(action==='refresh')return sync();
+ if(action==='refresh')return sync(true);
  if(action==='method')return method();
  if(action==='close')return dialog.close();
  if(action==='share')return share();
@@ -324,22 +324,23 @@ function render(){
  $('#paperNav').classList.toggle('active',isPaper);$('#overviewNav').classList.toggle('active',!isPaper);
  if(isPaper)paper(path[2]);else research(path[2]);
 }
-async function loadFeed(file){
+async function loadFeed(file,version){
  const endpoint='https://raw.githubusercontent.com/dylanmiao7/quant-lab-dashboard/main/';
- const response=await fetch(endpoint+file+'.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+ const response=await fetch(endpoint+file+'.json?v='+version,{cache:'no-store',signal:AbortSignal.timeout(8000)});
  if(!response.ok)throw Error('Feed unavailable');
  return response.json();
 }
-async function sync(){
+async function sync(force=false){
  if(loading)return;
+ const version=force?Date.now():Math.floor(Date.now()/300000);
  loading=true;render();
  await Promise.all([
-  loadFeed('backtest').then(data=>{
+  loadFeed('backtest',version).then(data=>{
    const next=performanceData.merge(window.LAB,data);
    if(next.dates.length<dates.length)throw Error('Out of date');
    ({dates,strategies,benchmark}=next);backtestError=false;
   }).catch(()=>{backtestError=true}),
-  loadFeed('paper').then(data=>{
+  loadFeed('paper',version).then(data=>{
    const next=new Map();
    for(const [key,record] of Object.entries(data.byStrategy||{[window.LAB.strategies[0].id]:data})){
     if(reports.has(key)&&Date.parse(record.updated)<Date.parse(reports.get(key).updated))throw Error('Stale records');
@@ -371,7 +372,7 @@ language();
 try{theme(localStorage.getItem('ql-color')||'light')}catch{theme('light')}
 sync();
 function refreshIfDue(){
- if(!document.hidden&&Date.now()-lastSync>300000)sync();
+ if(!document.hidden&&Date.now()-lastSync>=295000)sync();
 }
 document.addEventListener('visibilitychange',refreshIfDue);
 setInterval(refreshIfDue,300000);

@@ -1,29 +1,31 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Quant Lab 的 ETF 策略研究。对比策略的历史收益、回撤与 SPY 买入持有基准，查看交易规则和分月表现。">
+  <meta name="description" content="Compare SPY trend backtests with buy and hold. Track Alpaca paper trades and returns.">
   <meta name="color-scheme" content="light dark">
-  <title>策略总览 · Quant Lab</title>
+  <title>Overview · Quant Lab</title>
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="series.js"></script>
+  <script defer src="performance.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
-  <a class="brand" href="#/" aria-label="Quant Lab 首页"><img src="mark.svg" alt="">Quant Lab</a>
-  <nav><a href="#/" id="overviewNav">策略总览</a><a href="#/paper" id="paperNav">模拟盘</a><button data-action="method">回测说明</button></nav>
+  <a class="brand" href="#/" aria-label="Quant Lab home"><img src="mark.svg" alt="">Quant Lab</a>
+  <nav><a href="#/" id="overviewNav">Overview</a><a href="#/paper" id="paperNav">Paper trading</a><button data-action="method">Methodology</button></nav>
   <div class="tools">
-    <button data-action="theme" class="icon" aria-label="切换配色"></button>
+    <button id="language" data-action="language" lang="zh-CN">中文</button>
+    <button data-action="theme" class="icon" aria-label="Toggle theme"></button>
     <button data-action="share" id="share" class="soft"></button>
   </div>
 </div></header>
 <main class="wrap" id="view"></main>
-<footer class="wrap"><span>© Quant Lab</span><span>历史回测仅供研究，过往表现不保证未来收益。</span><button data-action="method">数据与计算方式</button></footer>
+<footer class="wrap"><span>© Quant Lab</span><span>For research only. Past performance does not guarantee future returns.</span><button data-action="method">Data and methods</button></footer>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
 <div id="toast" role="status"></div>
-<noscript>请启用 JavaScript 查看交互式回测图表。</noscript>
+<noscript>Enable JavaScript to explore the charts.</noscript>
 </body>
 </html>

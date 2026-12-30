@@ -1,6 +1,6 @@
 # Quant Lab
 
-[Overview](https://quantlab-dm.pages.dev/) · [SPY Trend](https://quantlab-dm.pages.dev/#/s/spy-20d) · [Paper trading](https://quantlab-dm.pages.dev/#/paper)
+[Overview](https://qntlab.pages.dev/) · [SPY Trend](https://qntlab.pages.dev/#/s/spy-20d) · [Paper trading](https://qntlab.pages.dev/#/paper)
 
 The dashboard shows active strategies alongside SPY buy and hold. Strategy curves on the overview are historical backtests. The paper trading page shows orders and returns using virtual funds. Click a strategy for its rules and parameters.
 

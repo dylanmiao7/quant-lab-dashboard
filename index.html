@@ -3,18 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Compare SPY trend backtests with buy and hold. Track Alpaca paper trades and returns.">
+  <meta name="description" content="Explore trend strategies, compare performance with SPY buy and hold, and follow trades in an Alpaca paper account.">
   <meta name="color-scheme" content="light dark">
-  <title>Overview · Quant Lab</title>
-  <link rel="icon" type="image/svg+xml" href="mark.svg">
-  <link rel="stylesheet" href="style.css?v=95bff46">
-  <script defer src="series.js?v=95bff46"></script>
-  <script defer src="performance.js?v=95bff46"></script>
-  <script defer src="app.js?v=95bff46"></script>
+  <meta property="og:title" content="Quant Lab · Strategy overview">
+  <meta property="og:description" content="Historical backtests and independent paper trading records.">
+  <title>Strategy overview · Quant Lab</title>
+  <link rel="icon" type="image/svg+xml" href="mark.svg?v=ql4-blue">
+  <link rel="stylesheet" href="style.css?v=ql4-blue">
+  <script defer src="series.js?v=ql4-blue"></script>
+  <script defer src="performance.js?v=ql4-blue"></script>
+  <script defer src="app.js?v=ql4-blue"></script>
 </head>
 <body>
 <header><div class="wrap bar">
-  <a class="brand" href="#/" aria-label="Quant Lab home"><img src="mark.svg" alt="">Quant Lab</a>
+  <a class="brand" href="#/" aria-label="Quant Lab home"><img src="mark.svg?v=ql4-blue" alt="">Quant Lab</a>
   <nav><a href="#/" id="overviewNav">Overview</a><a href="#/paper" id="paperNav">Paper trading</a><button data-action="method">Methodology</button></nav>
   <div class="tools">
     <button id="language" data-action="language" lang="zh-CN">中文</button>
@@ -22,6 +24,7 @@
     <button data-action="share" id="share" class="soft"></button>
   </div>
 </div></header>
+<div id="terrain" aria-hidden="true"></div>
 <main class="wrap" id="view"></main>
 <footer class="wrap"><span>© Quant Lab</span><span>For research only. Past performance does not guarantee future returns.</span><button data-action="method">Data and methods</button></footer>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>

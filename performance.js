@@ -54,6 +54,14 @@ const performanceData=(()=>{
   const history=line(nav.slice(start,start+days.length),start?nav[start-1]:1);
   return {days,paper,history,gap:paper.gain.at(-1)-history.gain.at(-1)};
  }
- return {merge,validatePaper,line,compare};
+ function csv(series,days,mode){
+  if(!['gain','draw'].includes(mode)||!series.length||
+     !series.every(s=>/^[a-z][a-z0-9-]*$/.test(s.id)&&s[mode].length===days.length&&s[mode].every(Number.isFinite))||
+     !days.every(validDay))throw Error('Invalid export');
+  const header=['Date',...series.map(s=>s.id+(mode==='gain'?'_return_pct':'_drawdown_pct'))];
+  const rows=days.map((d,i)=>[d,...series.map(s=>(s[mode][i]*100).toFixed(6))]);
+  return [header,...rows].map(row=>row.join(',')).join('\r\n');
+ }
+ return {merge,validatePaper,line,compare,csv};
 })();
 if(typeof module!=='undefined')module.exports=performanceData;

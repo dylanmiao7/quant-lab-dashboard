@@ -11,6 +11,15 @@ function localized(s){
 const $=sel=>document.querySelector(sel);
 const view=$('#view'),dialog=$('#dialog');
 const icons={
+ chevron:'M6 9l6 6 6-6',
+ info:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M12 11v5m0-9v.2',
+ trend:'M3 18l6-7 4 4 8-10M14 5h7v7',
+ right:'M4 12h16m-6-6 6 6-6 6',
+ download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+ expand:'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6',
+ globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c5.3 4.5 5.3 15.5 0 20-5.3-4.5-5.3-15.5 0-20Z',
+ layers:'M2 7 12 2l10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5',
+ refresh:'M20 10a8 8 0 1 0-1 7M20 4v6h-6',
  moon:'M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z',
  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
  share:'M8 8H5v13h14V8h-3M12 15V2M8 6l4-4 4 4',
@@ -30,12 +39,13 @@ const pct=(x,sign=true)=>Number.isFinite(x)?(x>0&&sign?'+':'')+(x*100).toFixed(2
 const tint=x=>x>0?'positive':x<0?'negative':'';
 const css=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim();
 const dot=s=>`<i class="dot" style="--series:var(--${s.color})"></i>`;
-const badge=s=>`<span class="badge" style="--series:var(--${s.color})">${icon(s.color,24)}</span>`;
+
 const param=s=>t(`${s.window}D ${s.label} · ${s.interval===1?'Daily':'Every '+s.interval+' sessions'}`,`${s.window} 日${s.label} · ${s.interval===1?'每日检查':'每 '+s.interval+' 个交易日检查'}`);
-const options=()=>!zh?[['1m','1M'],['3m','3M'],['1y','1Y'],['3y','3Y'],['all','All']]:[['1m','1 个月'],['3m','3 个月'],['1y','1 年'],['3y','3 年'],['all','全部']];
+const options=()=>!zh?[['1m','1M'],['3m','3M'],['ytd','YTD'],['1y','1Y'],['3y','3Y'],['all','All']]:[['1m','1 个月'],['3m','3 个月'],['ytd','今年'],['1y','1 年'],['3y','3 年'],['all','全部']];
 let range='all', mode='gain',hidden=new Set(),plot=null;
 const period=()=>{
  let start=0;
+ if(range==='ytd')return dates.findIndex(day=>day.slice(0,4)===dates.at(-1).slice(0,4));
  if(range!=='all'){
   const d=new Date(dates.at(-1)),day=d.getUTCDate();
   d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-parseInt(range)*(range.endsWith('m')?1:12));
@@ -52,114 +62,225 @@ function analyze(s,start){
   const r=n/last-1;sum+=r;sq+=r*r;peak=Math.max(peak,n);
   gain.push(n/init-1);draw.push(n/peak-1);last=n;
  }
- const n=nav.length,sd=Math.sqrt(Math.max(0,(sq-sum*sum/n)/(n-1)));
+ const n=nav.length,sd=n>1?Math.sqrt(Math.max(0,(sq-sum*sum/n)/(n-1))):0;
  const years=(Date.parse(dates.at(-1))-Date.parse(dates[start]))/86400000/365.2425;
  return {...localized(s),init,start,gain,draw,total:gain.at(-1),dd:Math.min(0,...draw),annual:years>=.99?(last/init)**(1/years)-1:NaN,
  sharpe:sd?(sum/n*Math.sqrt(252)/sd).toFixed(2):'—',count:s.trades.filter(t=>Math.abs(t)>start).length};
 }
-function spark(s){
- const a=s.gain,lo=Math.min(...a),span=Math.max(...a)-lo||1;
- const path=a.map((v,i)=>`${i?'L':'M'}${(160*i/(a.length-1)).toFixed(1)} ${(54-(v-lo)/span*49).toFixed(1)}`).join('');
- return `<svg class="spark" viewBox="0 0 160 64" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fill-${s.id}" x2="0%" y2="100%"><stop stop-color="var(--series)" stop-opacity=".23"/><stop offset="1" stop-color="var(--series)" stop-opacity="0"/></linearGradient></defs><path fill="url(#fill-${s.id})" d="${path} L160 64H0Z"/><path d="${path}" fill="none" stroke="var(--series)" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+// Perspective grid on an analytic surface, independent of financial series.
+function terrain(){
+ const peaks=[[195,38,96,.38,.24],[390,89,95,.55,.27],[562,137,89,.30,.35],[750,90,124,.5,.36],[916,136,83,.2,.23]];
+ function at(u,v){
+  const z=peaks.reduce((a,[x,h,w,d,l])=>a+h*Math.exp(-(((u-x)/w)**2+((v-d)/l)**2)),0);
+  const ripple=8*Math.sin(u/46+v*7)+5*Math.cos(u/26-v*3);
+  return [(u+(v-.5)*142).toFixed(1),(158+v*100-z-ripple).toFixed(1)].join(',');
+ }
+ const lines=[];
+ for(let row=0;row<47;row++){
+  const v=row/46,points=[];
+  for(let x=-90;x<=1010;x+=6)points.push(at(x,v));
+  lines.push(`<path d="M${points.join(' ')}V320H-180Z" fill="var(--land)" stroke="none"/><path d="M${points.join(' ')}"/>`);
+ }
+ for(let x=-60;x<=1000;x+=10){
+  const points=Array.from({length:47},(_,i)=>at(x,i/46));
+  lines.push(`<path opacity=".56" d="M${points.join(' ')}"/>`);
+ }
+ $('#terrain').innerHTML=`<svg viewBox="0 0 900 260" preserveAspectRatio="none"><g fill="none" stroke="currentColor" stroke-width=".85">${lines.join('')}</g></svg>`;
 }
-function stat(label,value,cls=''){return `<div><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`}
-function card(s,b){
- return `<section class="panel strategy">
- <a class="strategyMain" style="--series:var(--${s.color})" href="#/s/${s.id}">
- <div class="left">${badge(s)}<div><h3>${s.name}</h3><small>${t('Strategy details','策略详情')} ↗</small></div></div>
- <dl class="measures">${stat(t('Backtest return','回测收益'),pct(s.total))}${stat(t('vs. SPY','相对 SPY'),points(s.total-b.total),tint(s.total-b.total))}${stat(t('Max drawdown','最大回撤'),pct(s.dd))}${stat(t('SPY max drawdown','SPY 最大回撤'),pct(b.dd))}</dl>
- ${spark(s)}</a>${summaryLink(s)}</section>`;
+const fmt=d=>new Date(d+'T00:00:00Z').toLocaleDateString(zh?'zh-CN':'en-US',{year:'numeric',month:zh?'numeric':'short',day:'numeric',timeZone:'UTC'});
+const spanLabel=(a,b)=>fmt(a)+' – '+fmt(b);
+const hint=(id,label)=>`<button class="hint" data-action="explain" data-id="${id}" aria-label="${label}">${icon('info',14)}</button>`;
+const metricsHelp=()=>({
+ total:[t('Total return','累计收益'),t('Change in portfolio value over the selected dates. The backtest includes assumed slippage and reinvested dividends.','所选区间内策略净值的变化。回测计入假设滑点，按复权价格近似分红再投。')],
+ annual:[t('Annualized return','年化收益'),t('The compound annual growth rate over the selected period. Hidden for periods shorter than a year.','所选区间的复合年增长率。不足一年的区间不显示年化收益。')],
+ dd:[t('Max drawdown','最大回撤'),t('The steepest drop from a previous portfolio peak, measured at the close during this period.','所选区间内，收盘净值相对前期高点的最大跌幅。')],
+ sharpe:[t('Sharpe ratio','夏普比率'),t('Average daily return divided by daily volatility and scaled by √252. The risk-free rate is assumed to be zero.','日均收益除以日收益标准差，再乘以 √252。假设无风险利率为零。')],
+ gap:[t('Return vs. SPY','相对 SPY 收益'),t('Strategy return minus SPY buy-and-hold return, in percentage points. Both use the same dates.','同期策略收益率减去买入持有 SPY 的收益率，单位为百分点。')],
+ count:[t('Trades','交易次数'),t('Backtested buys and sells in the chosen period. Each side counts once. Open positions are not liquidated at the end.','所选区间内的回测买卖次数，买入与卖出各计一次。期末不会强制平仓。')]
+});
+function headline(title,tag,info,action=''){
+ return `<div class="hero"><div class="eyebrow"><h1>${title}</h1>${tag?`<span class="tag">${tag}</span>`:''}</div><div class="date">${info}</div>${action}</div>`;
+}
+function fact(label,value,cls=''){
+ return `<div><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
+}
+function overviewStats(s,b,detail){
+ const help=metricsHelp();
+ const label=k=>help[k][0]+hint(k,help[k][0]);
+ const delta=s.total-b.total;
+ const stats=[['annual',pct(s.annual)],['dd',pct(s.dd)],['sharpe',s.sharpe],['count',s.count]];
+ return `<aside class="panel facts" style="--series:var(--${s.color})">
+ <div class="factHead"><div class="left"><span class="badge">${icon('trend',21)}</span><h2>${s.name}</h2></div>
+ ${!detail?`<a class="round" aria-label="${t('Open strategy','打开策略')} ${s.name}" href="#/s/${s.id}">${icon('arrow',17)}</a>`:''}</div>
+ <div class="focusMetric"><div class="metricName">${label('total')}</div>
+ <div class="big ${tint(s.total)}">${pct(s.total)}</div>
+ <div class="difference"><b class="${tint(delta)}">${points(delta)}</b> ${t('vs. SPY','相对 SPY')} ${hint('gap',help.gap[0])}</div></div>
+ <dl class="factList">${stats.map(([key,v])=>fact(label(key),v)).join('')}</dl>
+ <a class="detailButton" href="${detail?'#/paper/':'#/s/'}${s.id}">${detail?t('View paper trading','查看模拟盘'):t('Strategy details','策略详情')}${icon('right',16)}</a></aside>`;
+}
+function reportStatus(s){
+ const p=reports.get(s.id);
+ const stale=paperError||(p&&Date.now()-Date.parse(p.updated)>96*3600000);
+ const status=stale?t('Check update','数据可能滞后'):!p?(loading?t('Updating…','更新中…'):t('Unavailable','暂不可用')):p.pending?t('Order pending','等待成交'):p.nav.length?t('Tracking','跟踪中'):t('Awaiting close','等待收盘');
+ const val=p?.nav.at(-1)?.[1];
+ const buy=p?.pending?.[1]==='buy';
+ const order=p?.pending?(buy?t('Buy','买入'):t('Sell','卖出'))+' '+s.symbol:t('None','无');
+ return `<section class="panel paperStrip">
+ <div class="paperName"><div class="left"><span class="bookIcon">${icon('layers',22)}</span><div>
+ <div class="left paperTitle"><h2>${t('Paper trading','模拟盘')}</h2><span class="status ${p?.pending||stale?'waiting':''}">${status}</span></div>
+ <p>${s.name} <span>·</span> Alpaca Paper</p></div></div></div>
+ <dl class="stripStats">
+ ${fact(t('Position','持仓'),p?p.holding?s.symbol:t('Cash','空仓'):'—')}
+ ${fact(t('Open order','挂单'),p?order:'—')}
+ ${fact(t('Fills','成交次数'),p?.fills.length??'—')}
+ ${fact(t('Paper return','模拟收益'),pct(val-1),tint(val-1))}
+ </dl>
+ <a class="soft" href="#/paper/${s.id}">${t('Trade history','交易记录')}${icon('right',15)}</a></section>`;
+}
+function relative(s,b){
+ const gap=s.dd-b.dd;
+ return `<dl class="contrast">
+ ${fact(t('Strategy return','策略收益'),pct(s.total))}
+ ${fact(t('SPY buy & hold','SPY 买入持有'),pct(b.total))}
+ ${fact(t('Strategy drawdown','策略最大回撤'),pct(s.dd))}
+ ${fact(t('SPY drawdown','SPY 最大回撤'),pct(b.dd))}
+ ${fact(t('Drawdown difference','回撤差'),points(gap),tint(gap))}
+ </dl>`;
 }
 function switcher(act,items,selected){
  return items.map(([key,label])=>`<button data-action="${act}" data-id="${key}" aria-pressed="${key===selected}">${label}</button>`).join('');
 }
-function chartBox(series){
- return `<section class="plotbox panel">
- <div class="row"><div class="tabs">${switcher('mode',[['gain',t('Total return','累计收益')],['draw',t('Drawdown','回撤')]],mode)}</div>
- <div class="switch">${switcher('range',options(),range)}</div></div>
- <div class="legend overviewLegend">${series.map(s=>`<button class="${s.paper?'primaryLine':'referenceLine'}" data-action="series" data-id="${s.id}" aria-pressed="${!hidden.has(s.id)}" style="--series:var(--${s.color})" title="${t('Toggle','点击显隐')} · ${mode==='gain'?t('Period return','区间累计收益'):t('Max drawdown','区间最大回撤')}"><i>${icon('check',13)}</i>${s.name} <b>${pct(mode==='gain'?s.total:s.dd)}</b><small>${s.paper?t('Strategy','策略'):t('Benchmark','参考基准')}</small></button>`).join('')}</div>
- ${graphMarkup(mode==='gain'?t('Total return','累计收益'):t('Drawdown','回撤幅度'))}</section>`
+function chartBox(series,days){
+ const label=mode==='gain'?t('Cumulative return','累计收益'):t('Drawdown','回撤');
+ return `<section class="plotbox panel" aria-label="${label}">
+ <div class="chartHead"><div class="tabs">${switcher('mode',[['gain',t('Returns','收益')],['draw',t('Drawdown','回撤')]],mode)}</div>
+ <div class="chartTools"><div class="switch">${switcher('range',options(),range)}</div>
+ <button class="icon" data-action="export" aria-label="${t('Download CSV','下载 CSV')}" title="${t('Download CSV','下载 CSV')}">${icon('download',17)}</button>
+ <button class="icon expand" data-action="expand" aria-label="${t('Expand chart','放大图表')}" title="${t('Expand chart','放大图表')}">${icon('expand',16)}</button></div></div>
+ <div class="legend overviewLegend">${series.map(s=>`<button class="${s.paper?'primaryLine':'referenceLine'}" data-action="series" data-id="${s.id}" aria-pressed="${!hidden.has(s.id)}" style="--series:var(--${s.color})" title="${t('Show or hide','显示或隐藏')} ${s.name}"><i></i>${s.name} <b>${pct(mode==='gain'?s.total:s.dd)}</b>${s.paper?'':`<small>${t('Benchmark','基准')}</small>`}</button>`).join('')}</div>
+ ${graphMarkup(label)}
+ <div class="chartFoot"><span>${mode==='gain'?t('Cumulative return','累计收益'):t('Legend shows max drawdown','图例为区间最大回撤')}</span><span>${days.length.toLocaleString()} ${t('trading days','个交易日')}</span></div>
+ </section>`;
 }
 function graphMarkup(label){
- return `<div class="chart"><canvas tabindex="0" aria-label="${label}${t(' chart. Use arrow keys to explore daily values.','折线图，方向键逐日查看')}"></canvas><div hidden class="tooltip"></div></div>`;
+ return `<div class="chart"><canvas tabindex="0" aria-label="${label}${t(' chart. Use arrow keys to explore daily values.','折线图，方向键逐日查看')}"></canvas><div hidden class="tooltip" aria-live="polite"></div></div>`;
 }
 function mountPlot(series,days){
  const canvas=$('canvas'),tip=$('.tooltip');
- let active=-1;
+ const ctx=canvas.getContext('2d');
+ let active=-1,raf=0,axis=0,edge=0;
+ const N=days.length;
+ const ordered=series.slice().reverse();
+ const colors=new Map(ordered.map(s=>[s.id,css(s.color)]));
+ const ref=s=>s.id==='spy'||s.id==='history';
+ const values=series.flatMap(s=>s[mode]);
+ const min=Math.min(...values,0)*100,max=Math.max(...values,0)*100;
+ const schedule=()=>{if(!raf)raf=requestAnimationFrame(draw)};
  function draw(){
-  const width=canvas.clientWidth,height=canvas.clientHeight,ratio=window.devicePixelRatio||1;
-  if(width<40)return;
-  canvas.width=width*ratio;canvas.height=height*ratio;
-  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
-  const short=width<570,x0=short?43:54,x1=width-(short?9:20),y0=16,y1=height-32,N=days.length;
-  const vals=series.flatMap(s=>s[mode]);
-  let lo=Math.min(...vals,0)*100,hi=Math.max(...vals,0)*100;
-  let step=[.05,.1,.2,.5,1,2,2.5,5,10,15,20,25,30,40,50,100,200,500,1000].find(t=>t>=(hi-lo)/6)||1000;
-  lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
-  if(hi===lo){lo=-2*step;hi=2*step}
-  if(hi-lo>6*step+1e-6)step*=2;
-  const x=i=>N===1?(x0+x1)/2:x0+(x1-x0)*i/(N-1),y=p=>y0+(y1-y0)*(hi-p)/(hi-lo);
-  ctx.font=`${short?10:12}px -apple-system,BlinkMacSystemFont,Arial`;
+  raf=0;
+  const width=canvas.clientWidth,height=canvas.clientHeight,ratio=Math.min(3,window.devicePixelRatio||1);
+  if(!width||!height)return;
+  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
+   canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+  const short=width<530,useTags=width>590&&series.length<=3&&N>1;
+  const x0=axis=short?39:48,x1=edge=width-(useTags?78:12);
+  const y0=15,y1=height-34;
+  const target=Math.max(4,Math.min(8,Math.round((y1-y0)/44)));
+  const ideal=(max-min)/target||.25;
+  const unit=10**Math.floor(Math.log10(ideal));
+  const step=unit*[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>unit*n>=ideal);
+  let lo=Math.floor(min/step)*step,hi=Math.ceil(max/step)*step;
+  if(lo===hi){lo=-2*step;hi=2*step}
+  const x=i=>N===1?(x0+x1)/2:x0+(x1-x0)*i/(N-1);
+  const y=p=>y0+(y1-y0)*(hi-p)/(hi-lo);
+  ctx.font=`500 ${short?10:11.5}px -apple-system,BlinkMacSystemFont,Arial`;
   ctx.textBaseline='middle';ctx.textAlign='right';
-  for(let tick=lo;tick<=hi+.0001;tick+=step){
-   const py=Math.round(y(tick))+.5;
+  ctx.fillStyle=css('muted');
+  for(let j=0;j<=Math.round((hi-lo)/step);j++){
+   const tick=lo+step*j,py=Math.round(y(tick))+.5,zero=Math.abs(tick)<1e-8;
    ctx.beginPath();ctx.moveTo(x0,py);ctx.lineTo(x1,py);
-   ctx.strokeStyle=css(Math.abs(tick)<.001?'edge':'grid');ctx.setLineDash(Math.abs(tick)<.001?[]:[4,4]);ctx.stroke();
-   ctx.fillStyle=css('muted');ctx.fillText(Number(tick.toFixed(2))+'%',x0-10,py);
+   ctx.strokeStyle=css(zero?'edge':'grid');ctx.lineWidth=1;ctx.setLineDash(zero?[]:[3,4]);ctx.stroke();
+   ctx.fillText(Number(tick.toFixed(3))+'%',x0-10,py,x0-10);
   }
-  const slots=Math.min(N,short?4:Math.min(9,Math.floor(width/105)));
+  const dateWidth=N<=130?65:90;
+  const slots=Math.min(N,Math.max(2,Math.min(7,Math.floor((x1-x0)/dateWidth)+1)));
+  const timeFormat=new Intl.DateTimeFormat(zh?'zh-CN':'en-US',{timeZone:'UTC',...(N<=130?{month:'short',day:'numeric'}:N<=390?{month:'short',year:'numeric'}:{month:'short',year:'numeric'})});
   for(let j=0;j<slots;j++){
-   const k=slots===1?0:Math.round(j*(N-1)/(slots-1)),d=days[k];
+   const k=slots===1?0:Math.round(j*(N-1)/(slots-1));
    ctx.textAlign=slots===1?'center':j===0?'left':j===slots-1?'right':'center';
-   ctx.fillText(N<140?d.slice(5).replace('-','/'):d.slice(0,7).replace('-','.'),x(k),height-10);
+   ctx.fillText(timeFormat.format(new Date(days[k])),x(k),height-10);
   }
-  const ordered=series.slice().reverse();
+  ctx.save();ctx.beginPath();ctx.rect(x0-2,y0-2,x1-x0+4,y1-y0+4);ctx.clip();
   for(const s of ordered){
-   const ref=s.id==='spy';ctx.beginPath();ctx.lineJoin='round';ctx.lineCap='round';
-   ctx.setLineDash(ref?[6,5]:[]);
-   ctx.globalAlpha=ref && series.length>1 ? .68 : 1;
-   ctx.lineWidth=ref?1.6:s.paper?2.8:2;
-   ctx.strokeStyle=css(s.color);s[mode].forEach((v,i)=>ctx[i?'lineTo':'moveTo'](x(i),y(v*100)));ctx.stroke();
-   ctx.setLineDash([]);ctx.globalAlpha=1;
-   if(series.length===1&&N>1){
-    ctx.lineTo(x(N-1),y1);ctx.lineTo(x0,y1);ctx.closePath();
-    const g=ctx.createLinearGradient(0,y0,0,y1);g.addColorStop(0,css(s.color)+'32');g.addColorStop(1,css(s.color)+'00');
-    ctx.fillStyle=g;ctx.fill();
+   const secondary=ref(s),color=colors.get(s.id);
+   ctx.lineJoin='round';ctx.lineCap='round';
+   const path=new Path2D();
+   s[mode].forEach((v,i)=>path[i?'lineTo':'moveTo'](x(i),y(v*100)));
+   if(!secondary&&series.length<=3&&N>1){
+    const area=new Path2D(path);
+    const base=mode==='gain'?y1:y0;
+    area.lineTo(x1,base);area.lineTo(x0,base);area.closePath();
+    const g=ctx.createLinearGradient(0,mode==='gain'?Math.max(y0,y(Math.max(...s[mode])*100)-12):y1,0,base);
+    g.addColorStop(0,color+'39');g.addColorStop(.72,color+'10');g.addColorStop(1,color+'02');
+    ctx.fillStyle=g;ctx.fill(area);
    }
+   ctx.setLineDash(secondary?[5,4]:[]);ctx.lineWidth=secondary?1.6:short?2:2.35;
+   ctx.globalAlpha=secondary&&series.length>1 ? .83 : 1;
+   ctx.strokeStyle=color;ctx.stroke(path);
   }
+  ctx.restore();
   if(active>=0){
    ctx.setLineDash([3,3]);ctx.strokeStyle=css('gray');ctx.lineWidth=1;
-   ctx.beginPath();ctx.moveTo(x(active),y0);ctx.lineTo(x(active),y1);ctx.stroke();ctx.setLineDash([]);
+   ctx.beginPath();ctx.moveTo(x(active),y0);ctx.lineTo(x(active),y1);ctx.stroke();
   }
+  ctx.setLineDash([]);
   const index=active<0?N-1:active;
+  const labels=[];
   for(const s of ordered){
-   ctx.beginPath();ctx.arc(x(index),y(s[mode][index]*100),s.paper?4.5:3.3,0,Math.PI*2);
-   ctx.fillStyle=css(s.color);ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=css('paper');ctx.stroke();
+   const px=x(index),py=y(s[mode][index]*100),color=colors.get(s.id);
+   ctx.beginPath();ctx.arc(px,py,8,0,Math.PI*2);ctx.fillStyle=color+'25';ctx.fill();
+   ctx.beginPath();ctx.arc(px,py,ref(s)?3.5:4.5,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+   ctx.lineWidth=1.6;ctx.strokeStyle=css('paper');ctx.stroke();
+   if(active<0&&useTags)labels.push({s,py});
+  }
+  labels.sort((a,b)=>a.py-b.py);
+  labels.forEach((d,i)=>{d.py=Math.max(d.py,i?labels[i-1].py+26:y0)});
+  for(let j=labels.length-1;j>=0;j--){
+   const d=labels[j];d.py=Math.min(d.py,labels[j+1]?labels[j+1].py-26:y1);
+   const color=colors.get(d.s.id);
+   ctx.fillStyle=ref(d.s)?css('soft'):color+'1b';
+   ctx.beginPath();ctx.roundRect(x1+10,d.py-11,67,22,5);ctx.fill();
+   ctx.fillStyle=ref(d.s)?css('sub'):color;ctx.textAlign='center';ctx.font='600 11.5px -apple-system,BlinkMacSystemFont,Arial';
+   ctx.fillText(pct(d.s[mode][index]),x1+43.5,d.py,62);
   }
   tip.hidden=active<0;
-  if(!tip.hidden){
-   tip.innerHTML=`<strong>${days[active]}</strong>`+series.slice().sort((a,b)=>b[mode][index]-a[mode][index]).map(s=>`<div class="row"><span class="line">${dot(s)}${s.name}</span><b>${pct(s[mode][index])}</b></div>`).join('');
+  if(active>=0){
+   tip.innerHTML=`<strong>${fmt(days[active])}</strong>`+series.map(s=>`<div class="row"><span class="line">${dot(s)}${s.name}</span><b>${pct(s[mode][index])}</b></div>`).join('');
    tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth,x(index)+(x(index)>width/2?-tip.offsetWidth-14:14)))+'px';
-   tip.style.top='12px';
+   tip.style.top=(y(series[0][mode][index]*100)<height*.46?height-tip.offsetHeight-38:10)+'px';
   }
  }
- const hover=e=>{
-  const r=canvas.getBoundingClientRect(),small=r.width<570,axis=small?43:54;
-  active=Math.max(0,Math.min(days.length-1,Math.round((e.clientX-r.left-axis)/(r.width-axis-(small?9:20))*(days.length-1))));
-  draw();
- };
- canvas.onpointermove=hover;canvas.onpointerdown=hover;
- canvas.onpointerleave=canvas.onblur=()=>{active=-1;draw()};
+ function hover(e){
+  const offset=e.clientX-canvas.getBoundingClientRect().left;
+  const i=Math.max(0,Math.min(N-1,Math.round((offset-axis)/Math.max(1,edge-axis)*(N-1))));
+  if(i!==active){active=i;schedule()}
+ }
+ canvas.onpointermove=canvas.onpointerdown=hover;
+ canvas.onpointerleave=e=>{if(e.pointerType!=='touch'){active=-1;schedule()}};
+ canvas.onblur=()=>{active=-1;schedule()};
  canvas.onkeydown=e=>{
-  if(['ArrowRight','ArrowLeft','Escape'].includes(e.key)){
-   e.preventDefault();
-   active=e.key==='Escape'?-1:active<0?days.length-1:Math.max(0,Math.min(days.length-1,active+(e.key==='ArrowLeft'?-1:1)));
-   draw();
+  if(['ArrowRight','ArrowLeft','Escape','Home','End'].includes(e.key)){
+   e.preventDefault();const delta=e.shiftKey?5:1;
+   active=e.key==='Escape'?-1:e.key==='Home'?0:e.key==='End'||active<0?N-1:Math.max(0,Math.min(N-1,active+(e.key==='ArrowLeft'?-delta:delta)));
+   schedule();
   }
  };
- plot=new ResizeObserver(draw);plot.observe(canvas);draw();
+ const observer=new ResizeObserver(schedule);observer.observe(canvas);
+ plot={disconnect(){observer.disconnect();cancelAnimationFrame(raf)}};
+ draw();
 }
-
 function yearly(s,b){
  const rows=new Map();
  for(let i=s.start;i<dates.length;i++){
@@ -175,35 +296,50 @@ function yearly(s,b){
  });
  const cell=n=>`<td class="${tint(n)}" style="--amount:${Math.min(25,3+Math.abs(n)*240)}%">${pct(n,false)}</td>`;
  return `<div class="details"><section class="panel pad"><h2>${t('Strategy','策略逻辑')}</h2><p>${s.about}</p>
- <h3>${t('Parameters','策略参数')}</h3><p>${s.symbol} · ${param(s)} · ${t('Long or cash','只做多或持有现金')}</p>
  <h3>${t('Trading rules','何时买卖')}</h3><p>${s.rule} ${t('Evaluate at the close and trade at the next regular session.','按检查日收盘信号，在下一交易日常规时段执行。')}</p>
  <h3>${t('Key risk','主要风险')}</h3><p>${s.caution}</p></section>
- <section class="panel pad"><h2>${t('Annual returns','年度表现')}</h2><div class="scroll"><table><thead><tr><th>${t('Year','年份')}</th><th>${t('Strategy','策略收益')}</th><th>${t('SPY Buy & Hold','SPY 买入持有')}</th><th>${t('Gap','收益差')}</th></tr></thead>
- <tbody>${result.map(r=>`<tr><td>${r.y}</td><td class="${tint(r.a)}">${pct(r.a)}</td><td>${pct(r.b)}</td><td class="${tint(r.a-r.b)}">${pct(r.a-r.b)}</td></tr>`).join('')}</tbody></table></div><p class="caption">${t('The selected range may include partial years.','按所选区间统计，首尾年份可能不完整。')}</p></section></div>
- <section class="panel pad heat"><h2>${t('Monthly returns','月度收益')}</h2><div class="scroll"><table><thead><tr><th>${t('Year','年份')}</th>${Array.from({length:12},(_,i)=>`<th>${zh?(i+1)+' 月':'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[i]}</th>`).join('')}<th>${t('Total','合计')}</th></tr></thead>
+ <section class="panel pad annual"><h2>${t('Annual returns','年度表现')}</h2><div class="scroll"><table><thead><tr><th>${t('Year','年份')}</th><th>${t('Strategy','策略收益')}</th><th>${t('SPY','SPY 基准')}</th><th>${t('Gap (pp)','差值 (pp)')}</th></tr></thead>
+ <tbody>${result.map(r=>`<tr><td>${r.y}</td><td class="${tint(r.a)}">${pct(r.a)}</td><td>${pct(r.b)}</td><td class="${tint(r.a-r.b)}">${((r.a-r.b)*100).toFixed(2)}</td></tr>`).join('')}</tbody></table></div><p class="caption">${t('The selected range may include partial years.','按所选区间统计，首尾年份可能不完整。')}</p></section></div>
+ <section class="panel pad heat months"><h2>${t('Monthly returns','月度收益')}</h2>
+ <div class="calendarGrid">${result.map((r,k)=>`<details ${k===0?'open':''} name="fiscal"><summary>${r.y}<b class="${tint(r.a)}">${pct(r.a)}</b>${icon('chevron',16)}</summary>
+ <div class="monthTiles">${r.months.map((n,i)=>`<div class="${tint(n)}" style="--amount:${Math.min(25,3+Math.abs(n)*240)}%"><small>${zh?(i+1)+' 月':'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[i]}</small>${pct(n)}</div>`).join('')}</div></details>`).join('')}</div>
+ <div class="scroll"><table><thead><tr><th>${t('Year','年份')}</th>${Array.from({length:12},(_,i)=>`<th>${zh?(i+1)+' 月':'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[i]}</th>`).join('')}<th>${t('Total','合计')}</th></tr></thead>
  <tbody>${result.map(r=>`<tr><td>${r.y}</td>${r.months.map(n=>n===null?'<td>—</td>':cell(n)).join('')}${cell(r.a)}</tr>`).join('')}</tbody></table></div>
  <div class="caption">${t('Shading reflects monthly gains and losses. Totals compound over the selected period. Blank months are outside it.','颜色深浅表示月度涨跌幅，合计采用复利计算。空白月份不在所选区间内。')}</div></section>`;
 }
 function metrics(items){
- return `<div class="metrics">${items.map(([label,value,c])=>`<dl class="panel">${stat(label,value,c||'')}</dl>`).join('')}</div>`
+ return `<dl class="metrics panel">${items.map(([label,value,c])=>fact(label,value,c||'')).join('')}</dl>`
 }
-function intro(title,tag,when){
- return `<div class="row intro"><div class="eyebrow"><h1>${title}</h1><span class="tag">${tag}</span></div><div class="date">${icon('calendar',16)} ${when}</div></div>`;
-}
-const back=()=>'<a class="back" href="#/">'+icon('back',16)+t('All strategies','全部策略')+'</a>';
+const back=()=>'<a class="back" href="#/">'+icon('back',15)+t('Overview','策略总览')+'</a>';
+let focused='',expanded=false,exportData;
 function research(id){
  const start=period(),items=strategies.map(s=>analyze(s,start)),b=analyze(benchmark,start);
- const s=items.find(s=>s.id===id),series=s?[s,b]:[...items,b];
+ const detail=items.find(s=>s.id===id),s=detail||items.find(i=>i.id===focused)||items[0];
+ const series=detail?[s,b]:[...items,b];
  const selected=series.filter(x=>!hidden.has(x.id));
  if(!selected.length){hidden.clear();selected.push(...series)}
- const time=dates[start].replaceAll('-','.')+' — '+dates.at(-1).replaceAll('-','.');
- const title=s?s.name:t('Overview','策略总览');document.title=title+' · Quant Lab';
- const shortYear=Number.isFinite(items[0].annual);
- const top=s?back()+intro(title,t('Backtest','历史回测'),time)+metrics([[t('Total return','累计收益'),pct(s.total),tint(s.total)],[t('Annualized','年化收益'),pct(s.annual)],[t('Max drawdown','最大回撤'),pct(s.dd)],[t('Sharpe','夏普比率'),s.sharpe],[t('Trades','成交次数'),s.count]]):intro(title,t('Backtest','历史回测'),time);
- view.innerHTML=top+(backtestError?`<p class="note">${t('Update unavailable. Showing the last available backtest.','更新失败，当前显示上次可用的回测。')}</p>`:'')+chartBox(series)+
- (!shortYear?`<p class="note" style="margin:9px 0">${t('Annualized returns require at least one year.','不足一年的区间不展示年化收益。')}</p>`:'')+
- (s?summaryLink(s)+yearly(s,b):`<div class="section row"><h2>${t('Active strategies','运行中的策略')}</h2></div>`+items.map(item=>card(item,b)).join(''));
- mountPlot(selected,dates.slice(start));
+ const days=dates.slice(start);
+ exportData={series:selected,days};
+ const title=detail?s.name:t('Strategy overview','策略总览');document.title=title+' · Quant Lab';
+ const info=icon('calendar',16)+spanLabel(days[0],days.at(-1));
+ const params=detail?`<div class="parameters">${icon('layers',16)} ${s.symbol} · ${param(s)} · ${t('Long or cash','只做多或持有现金')}</div>`:'';
+ const tabs=!detail&&items.length>1?`<div class="picker">${items.map(item=>`<button data-action="focus" data-id="${item.id}" aria-pressed="${s===item}">${dot(item)}${item.name}</button>`).join('')}</div>`:'';
+ const panel=chartBox(series,days);
+ view.innerHTML=(detail?back():'')+headline(title,t('Backtest','历史回测'),info,params)+tabs+
+ (backtestError?`<p class="note">${t('Update unavailable. Showing the last available backtest.','更新失败，当前显示上次可用的回测。')}</p>`:'')+
+ `<div class="researchGrid">${panel}${overviewStats(s,b,!!detail)}</div>`+
+ (detail?`<section class="panel pad comparisonPanel"><h2>${t('Benchmark comparison','基准对比')}</h2>${relative(s,b)}</section>`+yearly(s,b):'')+
+ (detail?[detail]:items).map(reportStatus).join('');
+ mountPlot(selected,days);
+}
+function download(){
+ if(!exportData)return;
+ const {series,days}=exportData;
+ const csv=performanceData.csv(series,days,mode);
+ const a=document.createElement('a');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ a.href=url;a.download=`quant-lab-backtest-${mode}-${days[0]}-${days.at(-1)}.csv`;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 const marketTime=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(t));
 function modal(title,body){
@@ -218,6 +354,7 @@ function theme(next){
 async function share(){
  const url=new URL(location.href);
  url.search='';if(range!=='all'&&!url.hash.startsWith('#/paper'))url.searchParams.set('range',range);
+ if(mode==='draw')url.searchParams.set('mode',mode);
  try{
   await navigator.clipboard.writeText(url.href);
   $('#toast').textContent=t('Link copied','页面链接已复制');$('#toast').className='show';
@@ -228,7 +365,7 @@ async function share(){
 }
 document.addEventListener('click',e=>{
  const btn=e.target.closest('[data-action]');
- if(!btn){const row=e.target.closest('[data-link]');if(row)location.hash=row.dataset.link;return}
+ if(!btn)return;
  const {action,id}=btn.dataset;
  if(action==='language'){
   zh=!zh;
@@ -237,20 +374,49 @@ document.addEventListener('click',e=>{
  }
  if(action==='refresh')return sync(true);
  if(action==='method')return method();
+ if(action==='export')return download();
+ if(action==='explain'){
+  const [title,text]=metricsHelp()[id];modal(title,'<p>'+text+'</p>');return
+ }
+ if(action==='focus'){focused=id;hidden.delete(id)}
+ if(action==='expand'){toggleExpand(!expanded);return}
  if(action==='close')return dialog.close();
  if(action==='share')return share();
  if(action==='theme')theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
- if(action==='series')hidden.has(id)?hidden.delete(id):hidden.add(id);
+ if(action==='series'){
+  if(hidden.has(id))hidden.delete(id);
+  else if(document.querySelectorAll('[data-action="series"][aria-pressed=true]').length>1)hidden.add(id);
+ }
  if(action==='range')range=id;
  if(action==='mode')mode=id;
  render();
 });
-window.addEventListener('hashchange',()=>{hidden.clear();mode='gain';render();window.scrollTo(0,0)});
+function toggleExpand(value){
+ expanded=value;
+ const panel=$('.plotbox');
+ if(panel){
+  panel.classList.toggle('expanded',value);
+  $('.expand').innerHTML=icon(value?'close':'expand',17);
+  const text=value?t('Close chart','退出全屏'):t('Expand chart','放大图表');
+  $('.expand').setAttribute('aria-label',text);$('.expand').title=text;
+  document.body.classList.toggle('chartOnly',value);
+  if(value&&!panel.contains(document.activeElement))panel.querySelector('.expand').focus({preventScroll:true});
+ }
+}
+document.addEventListener('keydown',e=>{
+ if(expanded&&e.key==='Escape'){toggleExpand(false);$('.expand').focus({preventScroll:true})}
+});
+dialog.addEventListener('click',e=>{
+ const b=dialog.getBoundingClientRect();
+ if(e.target===dialog&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))dialog.close();
+});
+window.addEventListener('hashchange',()=>{if(expanded)toggleExpand(false);hidden.clear();mode='gain';render();window.scrollTo(0,0)});
 const q=new URLSearchParams(location.search).get('range');
+if(new URLSearchParams(location.search).get('mode')==='draw')mode='draw';
 if(options().some(o=>o[0]===q))range=q;
 function language(){
  document.documentElement.lang=zh?'zh-CN':'en';
- $('#language').textContent=t('中文','EN');
+ $('#language').innerHTML=icon('globe',16)+t('中文','EN');
  $('#language').lang=zh?'en':'zh-CN';
  $('.brand').setAttribute('aria-label',t('Quant Lab home','Quant Lab 首页'));
  $('#overviewNav').textContent=t('Overview','策略总览');
@@ -260,19 +426,11 @@ function language(){
  $('footer span:nth-child(2)').textContent=t('For research only. Past performance does not guarantee future returns.','历史回测仅供研究，过往表现不保证未来收益。');
  $('footer button').textContent=t('Data and methods','数据与计算方式');
  $('#share').setAttribute('aria-label',t('Copy link','复制当前页面链接'));
- $('#share').innerHTML=icon('share',16)+'<span>'+t('Share','分享')+'</span>';
+ $('#share').innerHTML=icon('share',15)+'<span>'+t('Share','分享')+'</span>';
 }
 let reports=new Map(),loading=false,paperError=false,backtestError=false,lastSync=0;
 const comparison=(s,p)=>p?performanceData.compare(dates,s.nav,p.nav):null;
 const points=v=>(v>0?'+':'')+(v*100).toFixed(2)+t(' pp',' 个百分点');
-function summaryLink(s){
- const liveData=reports.get(s.id),c=comparison(s,liveData);
- const status=paperError?t('Paper feed unavailable','模拟盘数据暂不可用'):!liveData?(loading?t('Updating…','同步中…'):t('Data unavailable','数据暂不可用')):
- liveData.pending?t('Order pending','等待成交'):t('Awaiting first close','等待首个收盘估值');
- return `<a class="panel summary" href="#/paper/${s.id}"><span class="line"><i class="dot" style="--series:var(--${s.color})"></i>${t('Paper trading','模拟盘')}</span>
- <span class="brief">${c&&!paperError?`${c.days[0]} — ${c.days.at(-1)} · ${t('Paper','模拟盘')} <b>${pct(c.paper.gain.at(-1))}</b> · ${t('Backtest','同期回测')} <b>${pct(c.history.gain.at(-1))}</b> · ${t('Gap','收益差')} <b>${points(c.gap)}</b>`:status}</span>
- <span class="line">${t('Trade history','交易记录')} ${icon('arrow',16)}</span></a>`;
-}
 function paper(id){
  const item=id?strategies.find(s=>s.id===id):strategies[0];
  const picker=strategies.length>1?`<div class="picker">${strategies.map(s=>`<a href="#/paper/${s.id}" class="${s===item?'active':''}">${dot(s)}${localized(s).name}</a>`).join('')}</div>`:'';
@@ -282,8 +440,8 @@ function paper(id){
  }
  const strategy=localized(item),liveData=reports.get(item.id);
  document.title=strategy.name+t(' · Paper Trading',' · 模拟盘')+' · Quant Lab';
- const title=when=>picker+intro(strategy.name,t('Paper trading','模拟盘'),when);
- const refresh=`<button class="soft" data-action="refresh" ${loading?'disabled':''}>${loading?t('Updating…','同步中…'):t('Refresh','刷新')}</button>`;
+ const title=when=>picker+headline(strategy.name,t('Paper trading','模拟盘'),icon('clock',16)+when);
+ const refresh=`<button class="soft" data-action="refresh" ${loading?'disabled':''}>${icon('refresh',15)} ${loading?t('Updating…','同步中…'):t('Refresh','刷新')}</button>`;
  if(!liveData){
   view.innerHTML=title('Alpaca Paper')+`<section class="panel empty"><h2>${loading?t('Loading trade history…','正在读取交易记录…'):t('Paper data unavailable','模拟盘数据暂不可用')}</h2>${refresh}</section>`;
   return;
@@ -293,10 +451,10 @@ function paper(id){
  const wait=p.pending,side=x=>x==='buy'?t('Buy','买入'):t('Sell','卖出');
  const pending=t('Pending','等待成交'),stale=paperError||Date.now()-Date.parse(p.updated)>96*3600000;
  const rows=p.fills.slice().reverse().map(f=>`<tr><td>${marketTime(f[0])}</td><td>${side(f[1])} ${item.symbol}</td><td>${Number(f[2]).toFixed(4)}</td><td>${t('Filled','已成交')}</td></tr>`);
- if(wait)rows.unshift(`<tr><td>${marketTime(wait[0])}</td><td>${side(wait[1])} ${item.symbol}</td><td>—</td><td>${pending}</td></tr>`);
+ if(wait)rows.unshift(`<tr><td>${marketTime(wait[0])}</td><td>${side(wait[1])} ${item.symbol}</td><td>—</td><td><span class="status waiting">${pending}</span></td></tr>`);
  const c=comparison(item,p),span=c?c.days:days;
- const series=[{id:'paper',name:t('Paper','模拟盘'),color:'teal',...(c?c.paper:{gain,draw})}];
- if(c)series.push({id:'history',name:t('Backtest','同期回测'),color:'violet',...c.history});
+ const series=[{id:'paper',name:t('Paper','模拟盘'),color:item.color,...(c?c.paper:{gain,draw})}];
+ if(c)series.push({id:'history',name:t('Backtest','同期回测'),color:'gray',...c.history});
  const legend=series.map(s=>`<span class="line">${dot(s)}${s.name} <b>${pct(mode==='gain'?s.gain.at(-1):Math.min(0,...s.draw))}</b></span>`).join('');
  const desc=t('Returns start with the first paper session and end at the latest shared close. The gap is paper return minus backtest return. Starting positions, dividends and fills can differ.','从模拟盘首个交易日算到双方最近的共同收盘日。收益差为模拟盘减去同期回测。起始仓位、分红和成交价都会影响差额。');
  const chart=days.length?`<section class="plotbox panel">
@@ -305,24 +463,36 @@ function paper(id){
  ${c?`<span>${t('Return gap','收益差')} <b class="${tint(c.gap)}">${points(c.gap)}</b></span>`:''}</div>
  <div class="legend">${legend}</div>${graphMarkup(t('Performance','收益对比'))}
  <p class="caption">${c?desc:t('Waiting for matching backtest dates.','等待回测交易日对齐。')} ${mode==='draw'?t('Drawdown labels show period lows.','图例展示区间最大回撤。'):''}</p></section>`:
- `<section class="panel empty"><span class="badge" style="--series:var(--teal)">${icon('clock',24)}</span>
- <h2>${wait?t('First order pending','首笔订单等待成交'):t('Awaiting first close','等待首个收盘估值')}</h2>
- <p>${t('The first closing valuation will show paper and backtest returns side by side.','首个收盘估值更新后，这里将展示模拟盘与同期回测的收益曲线和差额。')}</p>
+ `<section class="panel empty pendingBox"><span class="badge" style="--series:var(--teal)">${icon('clock',24)}</span>
+ <div class="pendingCopy"><h2>${wait&&!p.fills.length?t('First order pending','首笔订单等待成交'):t('Awaiting first close','等待首个收盘估值')}</h2>
+ <p>${t('The first closing valuation will show paper and backtest returns side by side.','首个收盘估值更新后，这里将展示模拟盘与同期回测的收益曲线和差额。')}</p></div>
  <a class="paperLink" href="#/s/${item.id}">${t('Explore the backtest','查看历史回测')} ${icon('arrow',16)}</a></section>`;
  view.innerHTML=title(t('Updated ','更新于 ')+marketTime(p.updated)+t(' ET',' 美东'))+
  `<div class="row strip"><span>${stale?t('Data may be stale · ','数据可能已过期 · '):''}Alpaca Paper · ${item.symbol} · ${t('Virtual funds','虚拟资金')}</span>${refresh}</div>`+
  metrics([[t('Paper return','累计收益'),pct(gain.at(-1)),tint(gain.at(-1))],[t('Max drawdown','最大回撤'),days.length?pct(Math.min(0,...draw)):'—'],[t('Position','持仓状态'),p.holding?t('Long ','持有 ')+item.symbol:t('Cash','空仓')],[t('Open orders','订单状态'),wait?pending:t('None','无挂单')],[t('Fills','成交次数'),p.fills.length]])+
  (days.length?`<p class="note valuation">${t('Valued at close','收盘估值截至')} ${days.at(-1)}${backtestError||!c||span.length<days.length?t(' · Backtest update pending',' · 等待回测更新'):''}</p>`:'')+chart+
- `<section class="panel pad heat"><div class="row"><h2>${t('Trade history','交易记录')}</h2><a class="line" href="#/s/${item.id}">${t('Strategy details','策略详情')} ${icon('arrow',16)}</a></div>
- <div class="scroll"><table><thead><tr>${[t('Time (ET)','时间（美东）'),t('Side','交易方向'),t('Avg. fill (USD)','成交均价（美元）'),t('Status','状态')].map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
- <div class="caption">${t('Pending orders show submission time. Filled orders show execution time. Returns use Alpaca paper fills and regular-session closes, excluding dividends, taxes, fees and cash interest. Updates may be delayed. These results use virtual funds and are unaudited.','待成交记录采用提交时间，已成交记录采用成交时间。按 Alpaca 模拟成交均价和常规时段收盘价估值，未计分红、税费和现金利息。数据按交易日定时更新，可能延迟。虚拟资金结果未经审计，不能代表真实投资业绩。')}</div></section>`;
+ `<section class="panel pad heat trades"><div class="row"><h2>${t('Trade history','交易记录')}</h2><a class="line" href="#/s/${item.id}">${t('Strategy details','策略详情')} ${icon('arrow',16)}</a></div>
+ <div class="scroll"><table><thead><tr>${[t('Time (ET)','美东时间'),t('Side','方向'),t('Price ($)','均价 ($)'),t('Status','状态')].map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="4">${t('No orders for this strategy yet.','这套策略暂无订单。')}</td></tr>`}</tbody></table></div>
+ <div class="caption">${t('Prices are average fills in USD. Pending orders show submission time. Filled orders show execution time. Returns use Alpaca paper fills and regular-session closes, excluding dividends, taxes, fees and cash interest. Updates may be delayed. These results use virtual funds and are unaudited.','待成交记录采用提交时间，已成交记录采用成交时间。按 Alpaca 模拟成交均价和常规时段收盘价估值，未计分红、税费和现金利息。数据按交易日定时更新，可能延迟。虚拟资金结果未经审计，不能代表真实投资业绩。')}</div></section>`;
  if(days.length)mountPlot(series,span);
 }
 function render(){
  plot?.disconnect();plot=null;
  const path=location.hash.split('/'),isPaper=path[1]==='paper';
  $('#paperNav').classList.toggle('active',isPaper);$('#overviewNav').classList.toggle('active',!isPaper);
+ const active=document.activeElement;
+ const year=$('.calendarGrid details[open] summary')?.firstChild?.textContent;
+ const action=active?.dataset?.action,key=active?.dataset?.id;
  if(isPaper)paper(path[2]);else research(path[2]);
+ if(year){
+  const next=Array.from(view.querySelectorAll('.calendarGrid details')).find(d=>d.querySelector('summary').firstChild.textContent===year);
+  if(next)next.open=true;
+ }
+ if(expanded)toggleExpand(true);
+ if(action&&!active.isConnected){
+  const next=Array.from(view.querySelectorAll('[data-action]')).find(btn=>btn.dataset.action===action&&btn.dataset.id===key);
+  next?.focus({preventScroll:true});
+ }
 }
 async function loadFeed(file,version){
  const endpoint='https://raw.githubusercontent.com/dylanmiao7/quant-lab-dashboard/main/';
@@ -354,7 +524,7 @@ async function sync(force=false){
 
 function method(){
  const sections=zh?[
- ['数据来源',`SPY 日线从 ${dates[0]} 到 ${dates.at(-1)}，共 ${dates.length.toLocaleString()} 个交易日。至 ${window.LAB.dates.at(-1)} 原始 SPY 策略及基准使用 Yahoo Finance 历史样本，后续更新和新增策略使用 Alpaca SIP 复权日线。模拟盘单独读取 Alpaca Paper 成交和未复权收盘价。`],
+ ['数据来源',`回测覆盖 ${dates[0]} 至 ${dates.at(-1)}，共 ${dates.length.toLocaleString()} 个交易日。SPY 策略与基准在 ${window.LAB.dates.at(-1)} 及之前使用 Yahoo Finance 历史样本，后续更新和新增策略使用 Alpaca SIP 复权日线。模拟盘单独读取 Alpaca Paper 成交和未复权收盘价。`],
  ['交易规则','各策略的窗口、检查频率及交易规则详见策略详情。信号使用前一交易日收盘数据，按次日开盘价买入上浮 0.05%，卖出下调 0.05%。灰色虚线为买入持有 SPY。'],
  ['收益计算','每次开仓最多投入初始本金，超出部分保留现金。允许碎股，无杠杆。回测按复权价格近似股息再投，现金利息和税费按零计算。区间收益以区间前一交易日净值为起点，首日以本金为基准。回撤根据区间内收盘净值高点计算。夏普比率采用日收益、年化因子 √252 和零无风险利率。买卖各计一次成交。'],
  ['同期对比','每套策略独立记账，从各自启用后的首个交易日开始与同一策略的回测比较。回测沿用之前的仓位，模拟盘从现金开始。模拟盘收益不含分红。两条曲线分别计算，收益差以百分点表示。'],
@@ -368,7 +538,7 @@ function method(){
  ];
  modal(t('Data and methods','数据与计算方式'),sections.map(([heading,body])=>`<h3>${heading}</h3><p>${body}</p>`).join(''));
 }
-language();
+terrain();language();
 try{theme(localStorage.getItem('ql-color')||'light')}catch{theme('light')}
 sync();
 function refreshIfDue(){

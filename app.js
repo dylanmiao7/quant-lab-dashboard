@@ -132,18 +132,49 @@ function labHome(items,days){
  <div class="directoryRow columnNames">${head.map((h,i)=>i===0?`<a class="link" href="#/strategies">${h}${icon('arrow',13)}</a>`:`<span>${h}</span>`).join('')}</div>
  ${data}</section>`;
 }
+// Each preview uses the same cumulative returns and dates as its detail chart.
+function previewCurve(s){
+ const values=s.gain,n=values.length;
+ const lo=Math.min(0,...values),hi=Math.max(0,...values);
+ const y=v=>hi===lo?50:7+(hi-v)/(hi-lo)*86;
+ const x=i=>n===1?250:500*i/(n-1);
+ const pts=values.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(2)).join(' ');
+ const zero=y(0),fill='fill-'+s.id;
+ return `<div class="spark" aria-hidden="true">
+ <svg viewBox="0 0 500 100" preserveAspectRatio="none">
+  <defs><linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1">
+   <stop stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/>
+  </linearGradient></defs>
+  <path d="M0 ${zero}H500" class="base" vector-effect="non-scaling-stroke"/>
+  ${n>1?`<polygon points="0,100 ${pts} 500,100" fill="url(#${fill})"/>
+  <polyline points="${pts}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" vector-effect="non-scaling-stroke"/>`:''}
+ </svg>
+ <span class="zero" style="top:${zero}%">0%</span>
+ <i style="top:${y(s.total)}%;left:${n===1?50:100}%"></i>
+ </div>`;
+}
 function library(){
  const title=t('Strategy library','策略库');
  document.title=title+' · Quant Lab';
- const section=(label,text)=>`<div><h3>${label}</h3><p>${text}</p></div>`;
+ const span=backtestSpan();
+ if(!span)return;
+ const [start,last]=span;
  const cards=strategies.map(raw=>{
-  const s=localized(raw);
-  return `<article class="panel pad profile" style="--series:var(--${s.color})">
-   <div class="row"><a class="strategyName" href="#/s/${s.id}"><span class="badge">${icon(s.color,22)}</span><h2>${s.name}</h2>${icon('arrow',16)}</a>
-   <a class="link" href="#/paper/${s.id}">${t('Paper trading','模拟盘')}${icon('right',16)}</a></div>
-   <p>${s.about}</p><div class="tags"><span>${s.symbol}</span><span>${param(s)}</span><span>${t('Long or cash','只做多或持有现金')}</span></div>
-   <div class="profileText">${section(t('Trading rules','交易规则'),s.rule)}${section(t('Key risk','主要风险'),s.caution)}</div>
-   <a class="readMore" href="#/s/${s.id}">${t('Strategy details','策略详情')}${icon('right',16)}</a>
+  const s=analyze(raw,start,last);
+  const dateLabels=start===last?`<time>${fmt(dates[start])}</time>`:`<time>${fmt(dates[start])}</time><time>${fmt(dates[last])}</time>`;
+  return `<article class="profile" style="--series:var(--${s.color})">
+   <a class="panel cardLink" href="#/s/${s.id}" aria-labelledby="name-${s.id} open-${s.id}">
+    <div class="cardCopy">
+     <div class="cardTitle"><span class="badge">${icon(s.color,22)}</span><h2 id="name-${s.id}">${s.name}</h2></div>
+     <p>${s.about}</p>
+     <span class="cardAction" id="open-${s.id}">${t('Strategy details','策略详情')}${icon('right',16)}</span>
+    </div>
+    <div class="cardChart">
+     <div class="row"><span>${t('Cumulative backtest return','回测累计收益')}</span><strong>${pct(s.total)}</strong></div>
+     ${previewCurve(s)}
+     <div class="cardDates">${dateLabels}</div>
+    </div>
+   </a>
   </article>`;
  }).join('');
  view.innerHTML=labHero(title,'Quant Lab',countLabel())+feedNotice()+`<div class="profiles">${cards}</div>`;
@@ -419,13 +450,19 @@ function metrics(items){
 }
 const back=()=>'<a class="back" href="#/">'+icon('back',15)+t('Overview','策略总览')+'</a>';
 let expanded=false,exportData;
-function research(id){
+function backtestSpan(){
  if(range==='custom'&&!dates.some(d=>d>=custom[0]&&d<=custom[1])){
   // Shared links can point to trading days available only in the daily feed.
   if(loading){view.innerHTML='<section class="hero">'+t('Loading returns…','正在加载收益数据…')+'</section>';return}
   range='all';
  }
  const start=period(),last=range==='custom'?dates.findLastIndex(day=>day<=custom[1]):dates.length-1;
+ return [start,last];
+}
+function research(id){
+ const span=backtestSpan();
+ if(!span)return;
+ const [start,last]=span;
  const items=strategies.map(s=>analyze(s,start,last)),b=analyze(benchmark,start,last);
  const detail=items.find(s=>s.id===id);
  if(id&&!detail){
@@ -468,7 +505,7 @@ function theme(next){
 }
 async function share(){
  const url=new URL(location.href);
- url.search='';if(['details','overview'].includes(document.body.dataset.view)){
+ url.search='';if(['details','overview','strategies'].includes(document.body.dataset.view)){
   if(range==='custom'){url.searchParams.set('from',custom[0]);url.searchParams.set('to',custom[1])}
   else if(range!=='all')url.searchParams.set('range',range);
 

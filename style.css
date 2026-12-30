@@ -443,7 +443,7 @@ body[data-view=overview]{--mast:210px}
 body[data-view=strategies],body[data-view=method]{--mast:205px}
 .labHero .titleLine h1{letter-spacing:-.052em;font-weight:580;font-size:clamp(40px,4vw,57px)}
 .labHero h1:lang(zh-CN){letter-spacing:0}
-.labMeta,.labMeta span,.strategyName,.paperStatus,.tags,.readMore{display:flex;align-items:center}
+.labMeta,.labMeta span,.strategyName,.paperStatus{display:flex;align-items:center}
 .labMeta{margin-top:19px;gap:18px;font-size:13px;line-height:1.45;color:#d9e7ff;font-weight:455}
 .labMeta span{gap:8px}
 .labMeta span+span{position:relative;padding-left:18px}
@@ -464,18 +464,48 @@ body[data-view=strategies],body[data-view=method]{--mast:205px}
 .paperStatus{gap:8px;justify-self:end}
 .paperStatus>svg{color:var(--muted)}
 .directory .badge,.profile .badge{display:flex;align-items:center}
-.profiles{display:grid;gap:var(--gutter)}
-.profiles:has(article+article){grid-template-columns:repeat(auto-fit,minmax(min(470px,100%),1fr))}
-.profile{display:flex;flex-direction:column;align-items:stretch}
-.profile h2{font-size:22px}
-.profile .row{flex-wrap:wrap;gap:10px}
-.profile>p{font-size:16px;margin:20px 0 13px}
-.tags{gap:8px;flex-wrap:wrap}
-.tags span{font-size:12px;color:var(--sub);background:var(--soft);padding:5px 10px;border-radius:6px;font-weight:520}
-.profileText{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:25px;border-top:1px solid var(--grid);margin:24px 0;padding-top:22px}
-.profileText h3{margin:0}
-.readMore{align-self:flex-start;gap:10px;margin-top:auto;padding:10px 15px;background:var(--accent);border-radius:9px;color:var(--paper);font-size:13px;font-weight:600}
-.readMore:hover{background:var(--teal);color:var(--paper)}
+.profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,425px),1fr));gap:var(--gutter)}
+.profile{min-width:0;container-type:inline-size}
+.cardLink{display:flex;flex-direction:column;gap:24px;height:100%;padding:clamp(20px,5.6cqw,36px)}
+.cardLink:hover,.cardLink:focus-visible{color:var(--ink);border-color:color-mix(in srgb,var(--series) 48%,var(--edge));box-shadow:0 10px 32px #07194214}
+.cardCopy{display:contents}
+.cardTitle,.cardAction,.cardDates{display:flex;align-items:center}
+.cardTitle{gap:13px}
+.cardTitle h2{font-size:22px;letter-spacing:-.75px;overflow-wrap:anywhere}
+.cardTitle .badge{width:42px;height:42px;border-radius:12px}
+.cardCopy p{font-size:14px;color:var(--sub);line-height:1.6;overflow-wrap:anywhere;margin-top:-12px}
+.cardAction{order:3;color:var(--accent);font-size:13px;font-weight:590;gap:8px}
+.cardChart{min-width:0;margin-top:auto;border-top:1px solid var(--grid);padding-top:16px}
+.cardChart .row{color:var(--sub);font-size:13px;font-weight:500}
+.cardChart strong{font-size:21px;letter-spacing:-.75px;line-height:1.3;color:var(--series);font-weight:630}
+.spark{height:clamp(100px,24cqw,148px);position:relative;margin:13px 7px 12px 31px;color:var(--series)}
+.spark svg{width:100%;height:100%;overflow:visible}
+.spark .base{stroke:var(--edge);stroke-width:1;stroke-dasharray:4 4}
+.spark .zero,.spark i{position:absolute;transform:translate(-50%,-50%)}
+.spark .zero{left:-19px;color:var(--muted);font-size:11px}
+.spark i{width:10px;height:10px;border-radius:50%;background:currentColor;border:2px solid var(--paper);box-shadow:0 0 0 4px color-mix(in srgb,currentColor 13%,transparent)}
+.cardDates{justify-content:space-between;color:var(--muted);font-size:11.5px}
+.cardDates time:only-child{margin:auto}
+@container (min-width:660px){
+ .cardLink{display:grid;grid-template-columns:36% minmax(0,1fr);gap:0}
+ .cardCopy{display:flex;flex-direction:column;padding:4px 30px 4px 0}
+ .cardCopy p{margin:15px 0 24px;font-size:15px;max-width:34ch}
+ .cardTitle h2{font-size:clamp(22px,2.35cqw,28px)}
+ .cardAction{margin-top:auto;font-size:14px}
+ .cardChart{padding:0 0 0 clamp(25px,3.6cqw,48px);border-top:0;border-left:1px solid var(--grid);margin:0}
+ .cardChart strong{font-size:25px}
+ .spark{height:clamp(120px,14cqw,155px)}
+}
+@container (max-width:380px){
+ .cardTitle h2{font-size:20px}
+ .cardTitle .badge{width:36px;height:36px}
+ .cardChart .row{font-size:12px;gap:5px}
+ .cardChart strong{font-size:18px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .cardAction svg{transition:transform .18s}
+ .cardLink:is(:hover,:focus-visible) .cardAction svg{transform:translateX(5px)}
+}
 .manual{display:grid;grid-template-columns:1.9fr 1fr;gap:var(--gutter);align-items:start}
 .manual .panel{padding:clamp(22px,2.6vw,38px)}
 .manual article section{display:flex;gap:22px;padding:24px 0;border-bottom:1px solid var(--grid)}
@@ -538,10 +568,6 @@ body[data-view=strategies],body[data-view=method]{--mast:205px}
  .manual article section>span{padding:3px 6px}
  .manual article h2{font-size:17px}
  .manual article p{font-size:13.5px}
- .profile .link,.profile .tags span{font-size:11.5px}
- .profile h2{font-size:18px}
- .profile>p{font-size:14px}
- .profileText{gap:18px;margin:19px 0;padding-top:19px}
 }
 @media(max-width:500px){
  .labMeta{font-size:11px}

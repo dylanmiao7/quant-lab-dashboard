@@ -3,15 +3,10 @@ let {dates,strategies,benchmark}=window.LAB;
 let zh=false;
 try{zh=localStorage.getItem('ql-language')==='zh'}catch{}
 const t=(en,cn)=>zh?cn:en;
-const enProfiles={
- 'spy-20d':['SPY Daily Trend','The strategy checks the trend after each market close.','Frequent moves across the moving average can lead to repeated trades and higher costs.'],
- 'spy-5d':['SPY Weekly Trend','The strategy checks every five trading days to reduce turnover.','The position stays unchanged between checks. Fast reversals can delay an exit or a new entry.'],
- 'spy-10d':['SPY Biweekly Trend','The strategy checks every ten trading days, allowing trends more time to develop.','Results can vary with the starting date. A single schedule can overstate how consistent the strategy is.'],
- spy:['SPY Buy & Hold']
-};
 function localized(s){
- const [name,about,caution]=enProfiles[s.id]||[];
- return zh||!name?s:{...s,name,about,caution};
+ if(s.id==='spy')return {...s,name:t('SPY Buy & Hold','SPY 买入持有')};
+ const [name,about,caution,label,rule]=zh?s.zh:s.en;
+ return {...s,name,about,caution,label,rule};
 }
 const $=sel=>document.querySelector(sel);
 const view=$('#view'),dialog=$('#dialog');
@@ -36,9 +31,9 @@ const tint=x=>x>0?'positive':x<0?'negative':'';
 const css=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim();
 const dot=s=>`<i class="dot" style="--series:var(--${s.color})"></i>`;
 const badge=s=>`<span class="badge" style="--series:var(--${s.color})">${icon(s.color,24)}</span>`;
-const param=s=>!zh?`${s.window}D SMA · ${s.interval===1?"Daily":"Every "+s.interval+" sessions"}`:`${s.window} 日均线 · ${s.interval===1?'每日检查':'每 '+s.interval+' 日检查'}`;
+const param=s=>t(`${s.window}D ${s.label} · ${s.interval===1?'Daily':'Every '+s.interval+' sessions'}`,`${s.window} 日${s.label} · ${s.interval===1?'每日检查':'每 '+s.interval+' 个交易日检查'}`);
 const options=()=>!zh?[['1m','1M'],['3m','3M'],['1y','1Y'],['3y','3Y'],['all','All']]:[['1m','1 个月'],['3m','3 个月'],['1y','1 年'],['3y','3 年'],['all','全部']];
-let range='all', mode='gain',layout='grid',hidden=new Set(),plot=null;
+let range='all', mode='gain',hidden=new Set(),plot=null;
 const period=()=>{
  let start=0;
  if(range!=='all'){
@@ -68,14 +63,12 @@ function spark(s){
  return `<svg class="spark" viewBox="0 0 160 64" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fill-${s.id}" x2="0%" y2="100%"><stop stop-color="var(--series)" stop-opacity=".23"/><stop offset="1" stop-color="var(--series)" stop-opacity="0"/></linearGradient></defs><path fill="url(#fill-${s.id})" d="${path} L160 64H0Z"/><path d="${path}" fill="none" stroke="var(--series)" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function stat(label,value,cls=''){return `<div><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`}
-function card(s){
- return `<a class="card panel" style="--series:var(--${s.color})" href="#/s/${s.id}">
- <div class="cardtop"><div class="left">${badge(s)}<div><h3>${s.name}</h3><p>${param(s)}</p></div></div><span class="go">${icon('arrow',19)}</span></div>
- <div class="performance"><div><small>${t('Total return','累计收益')}</small><div class="big">${pct(s.total)}</div></div>${spark(s)}</div>
- <dl class="numbers">${stat(t('Annualized','年化收益'),pct(s.annual))}${stat(t('Max drawdown','最大回撤'),pct(s.dd))}${stat(t('Sharpe','夏普比率'),s.sharpe)}</dl></a>`
-}
-function table(items){
- return `<div class="scroll panel"><table><thead><tr>${[t('Strategy','策略'),t('Frequency','检查间隔'),t('Total return','累计收益'),t('Annualized','年化收益'),t('Max drawdown','最大回撤'),t('Sharpe','夏普比率'),t('Trades','成交次数'),''].map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${items.map(s=>`<tr data-link="#/s/${s.id}"><td><a class="line" href="#/s/${s.id}">${dot(s)}${s.name}</a></td><td>${s.interval} ${t('sessions','日')}</td><td class="${tint(s.total)}">${pct(s.total)}</td><td>${pct(s.annual)}</td><td>${pct(s.dd)}</td><td>${s.sharpe}</td><td>${s.count}</td><td>${icon('arrow',16)}</td></tr>`).join('')}</tbody></table></div>`;
+function card(s,b){
+ return `<section class="panel strategy">
+ <a class="strategyMain" style="--series:var(--${s.color})" href="#/s/${s.id}">
+ <div class="left">${badge(s)}<div><h3>${s.name}</h3><small>${t('Strategy details','策略详情')} ↗</small></div></div>
+ <dl class="measures">${stat(t('Backtest return','回测收益'),pct(s.total))}${stat(t('vs. SPY','相对 SPY'),points(s.total-b.total),tint(s.total-b.total))}${stat(t('Max drawdown','最大回撤'),pct(s.dd))}${stat(t('SPY max drawdown','SPY 最大回撤'),pct(b.dd))}</dl>
+ ${spark(s)}</a>${summaryLink(s)}</section>`;
 }
 function switcher(act,items,selected){
  return items.map(([key,label])=>`<button data-action="${act}" data-id="${key}" aria-pressed="${key===selected}">${label}</button>`).join('');
@@ -84,7 +77,7 @@ function chartBox(series){
  return `<section class="plotbox panel">
  <div class="row"><div class="tabs">${switcher('mode',[['gain',t('Total return','累计收益')],['draw',t('Drawdown','回撤')]],mode)}</div>
  <div class="switch">${switcher('range',options(),range)}</div></div>
- <div class="legend">${series.map(s=>`<button data-action="series" data-id="${s.id}" aria-pressed="${!hidden.has(s.id)}" style="--series:var(--${s.color})" title="${t('Toggle','点击显隐')} · ${mode==='gain'?t('Period return','区间累计收益'):t('Max drawdown','区间最大回撤')}"><i>${icon('check',13)}</i>${s.name} <b>${pct(mode==='gain'?s.total:s.dd)}</b></button>`).join('')}</div>
+ <div class="legend overviewLegend">${series.map(s=>`<button class="${s.paper?'primaryLine':'referenceLine'}" data-action="series" data-id="${s.id}" aria-pressed="${!hidden.has(s.id)}" style="--series:var(--${s.color})" title="${t('Toggle','点击显隐')} · ${mode==='gain'?t('Period return','区间累计收益'):t('Max drawdown','区间最大回撤')}"><i>${icon('check',13)}</i>${s.name} <b>${pct(mode==='gain'?s.total:s.dd)}</b><small>${s.paper?t('Strategy','策略'):t('Benchmark','参考基准')}</small></button>`).join('')}</div>
  ${graphMarkup(mode==='gain'?t('Total return','累计收益'):t('Drawdown','回撤幅度'))}</section>`
 }
 function graphMarkup(label){
@@ -123,9 +116,11 @@ function mountPlot(series,days){
   const ordered=series.slice().reverse();
   for(const s of ordered){
    const ref=s.id==='spy';ctx.beginPath();ctx.lineJoin='round';ctx.lineCap='round';
-   ctx.setLineDash(ref?[5,5]:[]);ctx.lineWidth=ref?1.55:2;
+   ctx.setLineDash(ref?[6,5]:[]);
+   ctx.globalAlpha=ref && series.length>1 ? .68 : 1;
+   ctx.lineWidth=ref?1.6:s.paper?2.8:2;
    ctx.strokeStyle=css(s.color);s[mode].forEach((v,i)=>ctx[i?'lineTo':'moveTo'](x(i),y(v*100)));ctx.stroke();
-   ctx.setLineDash([]);
+   ctx.setLineDash([]);ctx.globalAlpha=1;
    if(series.length===1&&N>1){
     ctx.lineTo(x(N-1),y1);ctx.lineTo(x0,y1);ctx.closePath();
     const g=ctx.createLinearGradient(0,y0,0,y1);g.addColorStop(0,css(s.color)+'32');g.addColorStop(1,css(s.color)+'00');
@@ -138,7 +133,7 @@ function mountPlot(series,days){
   }
   const index=active<0?N-1:active;
   for(const s of ordered){
-   ctx.beginPath();ctx.arc(x(index),y(s[mode][index]*100),3.8,0,Math.PI*2);
+   ctx.beginPath();ctx.arc(x(index),y(s[mode][index]*100),s.paper?4.5:3.3,0,Math.PI*2);
    ctx.fillStyle=css(s.color);ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=css('paper');ctx.stroke();
   }
   tip.hidden=active<0;
@@ -180,9 +175,10 @@ function yearly(s,b){
  });
  const cell=n=>`<td class="${tint(n)}" style="--amount:${Math.min(25,3+Math.abs(n)*240)}%">${pct(n,false)}</td>`;
  return `<div class="details"><section class="panel pad"><h2>${t('Strategy','策略逻辑')}</h2><p>${s.about}</p>
- <h3>${t('Trading rules','何时买卖')}</h3><p>${t(`Hold SPY when the adjusted close is above its ${s.window}-day moving average. Otherwise hold cash. Check on scheduled dates and trade at the next open.`,`复权收盘价高于 ${s.window} 日均线时持有 SPY，否则持有现金。只在检查日判断，仓位变化时于下一交易日开盘执行。`)}</p>
+ <h3>${t('Parameters','策略参数')}</h3><p>${s.symbol} · ${param(s)} · ${t('Long or cash','只做多或持有现金')}</p>
+ <h3>${t('Trading rules','何时买卖')}</h3><p>${s.rule} ${t('Evaluate at the close and trade at the next regular session.','按检查日收盘信号，在下一交易日常规时段执行。')}</p>
  <h3>${t('Key risk','主要风险')}</h3><p>${s.caution}</p></section>
- <section class="panel pad"><h2>${t('Annual returns','年度表现')}</h2><div class="scroll"><table><thead><tr><th>${t('Year','年份')}</th><th>${t('Strategy','策略收益')}</th><th>${t('Buy & hold','买入持有')}</th><th>${t('Gap','收益差')}</th></tr></thead>
+ <section class="panel pad"><h2>${t('Annual returns','年度表现')}</h2><div class="scroll"><table><thead><tr><th>${t('Year','年份')}</th><th>${t('Strategy','策略收益')}</th><th>${t('SPY Buy & Hold','SPY 买入持有')}</th><th>${t('Gap','收益差')}</th></tr></thead>
  <tbody>${result.map(r=>`<tr><td>${r.y}</td><td class="${tint(r.a)}">${pct(r.a)}</td><td>${pct(r.b)}</td><td class="${tint(r.a-r.b)}">${pct(r.a-r.b)}</td></tr>`).join('')}</tbody></table></div><p class="caption">${t('The selected range may include partial years.','按所选区间统计，首尾年份可能不完整。')}</p></section></div>
  <section class="panel pad heat"><h2>${t('Monthly returns','月度收益')}</h2><div class="scroll"><table><thead><tr><th>${t('Year','年份')}</th>${Array.from({length:12},(_,i)=>`<th>${zh?(i+1)+' 月':'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[i]}</th>`).join('')}<th>${t('Total','合计')}</th></tr></thead>
  <tbody>${result.map(r=>`<tr><td>${r.y}</td>${r.months.map(n=>n===null?'<td>—</td>':cell(n)).join('')}${cell(r.a)}</tr>`).join('')}</tbody></table></div>
@@ -205,11 +201,8 @@ function research(id){
  const shortYear=Number.isFinite(items[0].annual);
  const top=s?back()+intro(title,t('Backtest','历史回测'),time)+metrics([[t('Total return','累计收益'),pct(s.total),tint(s.total)],[t('Annualized','年化收益'),pct(s.annual)],[t('Max drawdown','最大回撤'),pct(s.dd)],[t('Sharpe','夏普比率'),s.sharpe],[t('Trades','成交次数'),s.count]]):intro(title,t('Backtest','历史回测'),time);
  view.innerHTML=top+(backtestError?`<p class="note">${t('Update unavailable. Showing the last available backtest.','更新失败，当前显示上次可用的回测。')}</p>`:'')+chartBox(series)+
- (!s||s.id==='spy-20d'?summaryLink():'')+(!shortYear?`<p class="note" style="margin:9px 0">${t('Annualized returns require at least one year.','不足一年的区间不展示年化收益。')}</p>`:'')+(s?
- yearly(s,b):
- `<div class="section row"><div class="left"><h2>${t('Strategies','策略列表')}</h2><span class="count">${items.length}</span></div>
- <div class="switch views">${['grid','list'].map(k=>`<button data-action="layout" data-id="${k}" aria-pressed="${layout===k}" aria-label="${k==='grid'?t('Card view','卡片视图'):t('List view','列表视图')}">${icon(k,16)}</button>`).join('')}</div></div>`+
- (layout==='grid'?`<div class="cards">${items.map(card).join('')}</div>`:table(items)));
+ (!shortYear?`<p class="note" style="margin:9px 0">${t('Annualized returns require at least one year.','不足一年的区间不展示年化收益。')}</p>`:'')+
+ (s?summaryLink(s)+yearly(s,b):`<div class="section row"><h2>${t('Active strategies','运行中的策略')}</h2></div>`+items.map(item=>card(item,b)).join(''));
  mountPlot(selected,dates.slice(start));
 }
 const marketTime=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(t));
@@ -250,7 +243,6 @@ document.addEventListener('click',e=>{
  if(action==='series')hidden.has(id)?hidden.delete(id):hidden.add(id);
  if(action==='range')range=id;
  if(action==='mode')mode=id;
- if(action==='layout')layout=id;
  render();
 });
 window.addEventListener('hashchange',()=>{hidden.clear();mode='gain';render();window.scrollTo(0,0)});
@@ -270,21 +262,27 @@ function language(){
  $('#share').setAttribute('aria-label',t('Copy link','复制当前页面链接'));
  $('#share').innerHTML=icon('share',16)+'<span>'+t('Share','分享')+'</span>';
 }
-let liveData=null,loading=false,paperError=false,backtestError=false,lastSync=0;
-const daily=()=>strategies.find(x=>x.id==='spy-20d');
-const comparison=()=>liveData?performanceData.compare(dates,daily().nav,liveData.nav):null;
+let reports=new Map(),loading=false,paperError=false,backtestError=false,lastSync=0;
+const comparison=(s,p)=>p?performanceData.compare(dates,s.nav,p.nav):null;
 const points=v=>(v>0?'+':'')+(v*100).toFixed(2)+t(' pp',' 个百分点');
-function summaryLink(){
- const c=comparison();
+function summaryLink(s){
+ const liveData=reports.get(s.id),c=comparison(s,liveData);
  const status=paperError?t('Paper feed unavailable','模拟盘数据暂不可用'):!liveData?(loading?t('Updating…','同步中…'):t('Data unavailable','数据暂不可用')):
  liveData.pending?t('Order pending','等待成交'):t('Awaiting first close','等待首个收盘估值');
- return `<a class="panel summary" href="#/paper"><span class="line"><i class="dot" style="--series:var(--teal)"></i>${t('SPY Daily · Paper trading','SPY 日线 · 模拟盘')}</span>
+ return `<a class="panel summary" href="#/paper/${s.id}"><span class="line"><i class="dot" style="--series:var(--${s.color})"></i>${t('Paper trading','模拟盘')}</span>
  <span class="brief">${c&&!paperError?`${c.days[0]} — ${c.days.at(-1)} · ${t('Paper','模拟盘')} <b>${pct(c.paper.gain.at(-1))}</b> · ${t('Backtest','同期回测')} <b>${pct(c.history.gain.at(-1))}</b> · ${t('Gap','收益差')} <b>${points(c.gap)}</b>`:status}</span>
  <span class="line">${t('Trade history','交易记录')} ${icon('arrow',16)}</span></a>`;
 }
-function paper(){
- document.title=t('SPY Paper Trading','SPY 模拟盘')+' · Quant Lab';
- const title=when=>intro(localized(daily()).name,t('Paper trading','模拟盘'),when);
+function paper(id){
+ const item=id?strategies.find(s=>s.id===id):strategies[0];
+ const picker=strategies.length>1?`<div class="picker">${strategies.map(s=>`<a href="#/paper/${s.id}" class="${s===item?'active':''}">${dot(s)}${localized(s).name}</a>`).join('')}</div>`:'';
+ if(!item){
+  view.innerHTML=picker+`<section class="panel empty">${loading?t('Loading strategy…','正在读取策略…'):t('Strategy unavailable','策略暂不可用')}${back()}</section>`;
+  return;
+ }
+ const strategy=localized(item),liveData=reports.get(item.id);
+ document.title=strategy.name+t(' · Paper Trading',' · 模拟盘')+' · Quant Lab';
+ const title=when=>picker+intro(strategy.name,t('Paper trading','模拟盘'),when);
  const refresh=`<button class="soft" data-action="refresh" ${loading?'disabled':''}>${loading?t('Updating…','同步中…'):t('Refresh','刷新')}</button>`;
  if(!liveData){
   view.innerHTML=title('Alpaca Paper')+`<section class="panel empty"><h2>${loading?t('Loading trade history…','正在读取交易记录…'):t('Paper data unavailable','模拟盘数据暂不可用')}</h2>${refresh}</section>`;
@@ -294,9 +292,9 @@ function paper(){
  const {gain,draw}=performanceData.line(values,1);
  const wait=p.pending,side=x=>x==='buy'?t('Buy','买入'):t('Sell','卖出');
  const pending=t('Pending','等待成交'),stale=paperError||Date.now()-Date.parse(p.updated)>96*3600000;
- const rows=p.fills.slice().reverse().map(f=>`<tr><td>${marketTime(f[0])}</td><td>${side(f[1])} SPY</td><td>${Number(f[2]).toFixed(4)}</td><td>${t('Filled','已成交')}</td></tr>`);
- if(wait)rows.unshift(`<tr><td>${marketTime(wait[0])}</td><td>${side(wait[1])} SPY</td><td>—</td><td>${pending}</td></tr>`);
- const c=comparison(),span=c?c.days:days;
+ const rows=p.fills.slice().reverse().map(f=>`<tr><td>${marketTime(f[0])}</td><td>${side(f[1])} ${item.symbol}</td><td>${Number(f[2]).toFixed(4)}</td><td>${t('Filled','已成交')}</td></tr>`);
+ if(wait)rows.unshift(`<tr><td>${marketTime(wait[0])}</td><td>${side(wait[1])} ${item.symbol}</td><td>—</td><td>${pending}</td></tr>`);
+ const c=comparison(item,p),span=c?c.days:days;
  const series=[{id:'paper',name:t('Paper','模拟盘'),color:'teal',...(c?c.paper:{gain,draw})}];
  if(c)series.push({id:'history',name:t('Backtest','同期回测'),color:'violet',...c.history});
  const legend=series.map(s=>`<span class="line">${dot(s)}${s.name} <b>${pct(mode==='gain'?s.gain.at(-1):Math.min(0,...s.draw))}</b></span>`).join('');
@@ -310,12 +308,12 @@ function paper(){
  `<section class="panel empty"><span class="badge" style="--series:var(--teal)">${icon('clock',24)}</span>
  <h2>${wait?t('First order pending','首笔订单等待成交'):t('Awaiting first close','等待首个收盘估值')}</h2>
  <p>${t('The first closing valuation will show paper and backtest returns side by side.','首个收盘估值更新后，这里将展示模拟盘与同期回测的收益曲线和差额。')}</p>
- <a class="paperLink" href="#/s/spy-20d">${t('Explore the backtest','查看历史回测')} ${icon('arrow',16)}</a></section>`;
+ <a class="paperLink" href="#/s/${item.id}">${t('Explore the backtest','查看历史回测')} ${icon('arrow',16)}</a></section>`;
  view.innerHTML=title(t('Updated ','更新于 ')+marketTime(p.updated)+t(' ET',' 美东'))+
- `<div class="row strip"><span>${stale?t('Data may be stale · ','数据可能已过期 · '):''}Alpaca Paper · ${param(daily())} · ${t('Virtual funds','虚拟资金')}</span>${refresh}</div>`+
- metrics([[t('Paper return','累计收益'),pct(gain.at(-1)),tint(gain.at(-1))],[t('Max drawdown','最大回撤'),days.length?pct(Math.min(0,...draw)):'—'],[t('Position','持仓状态'),p.holding?t('Long SPY','持有 SPY'):t('Cash','空仓')],[t('Open orders','订单状态'),wait?pending:t('None','无挂单')],[t('Fills','成交次数'),p.fills.length]])+
+ `<div class="row strip"><span>${stale?t('Data may be stale · ','数据可能已过期 · '):''}Alpaca Paper · ${item.symbol} · ${t('Virtual funds','虚拟资金')}</span>${refresh}</div>`+
+ metrics([[t('Paper return','累计收益'),pct(gain.at(-1)),tint(gain.at(-1))],[t('Max drawdown','最大回撤'),days.length?pct(Math.min(0,...draw)):'—'],[t('Position','持仓状态'),p.holding?t('Long ','持有 ')+item.symbol:t('Cash','空仓')],[t('Open orders','订单状态'),wait?pending:t('None','无挂单')],[t('Fills','成交次数'),p.fills.length]])+
  (days.length?`<p class="note valuation">${t('Valued at close','收盘估值截至')} ${days.at(-1)}${backtestError||!c||span.length<days.length?t(' · Backtest update pending',' · 等待回测更新'):''}</p>`:'')+chart+
- `<section class="panel pad heat"><div class="row"><h2>${t('Trade history','交易记录')}</h2><a class="line" href="#/s/spy-20d">${t('Strategy details','策略详情')} ${icon('arrow',16)}</a></div>
+ `<section class="panel pad heat"><div class="row"><h2>${t('Trade history','交易记录')}</h2><a class="line" href="#/s/${item.id}">${t('Strategy details','策略详情')} ${icon('arrow',16)}</a></div>
  <div class="scroll"><table><thead><tr>${[t('Time (ET)','时间（美东）'),t('Side','交易方向'),t('Avg. fill (USD)','成交均价（美元）'),t('Status','状态')].map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
  <div class="caption">${t('Pending orders show submission time. Filled orders show execution time. Returns use Alpaca paper fills and regular-session closes, excluding dividends, taxes, fees and cash interest. Updates may be delayed. These results use virtual funds and are unaudited.','待成交记录采用提交时间，已成交记录采用成交时间。按 Alpaca 模拟成交均价和常规时段收盘价估值，未计分红、税费和现金利息。数据按交易日定时更新，可能延迟。虚拟资金结果未经审计，不能代表真实投资业绩。')}</div></section>`;
  if(days.length)mountPlot(series,span);
@@ -324,7 +322,7 @@ function render(){
  plot?.disconnect();plot=null;
  const path=location.hash.split('/'),isPaper=path[1]==='paper';
  $('#paperNav').classList.toggle('active',isPaper);$('#overviewNav').classList.toggle('active',!isPaper);
- if(isPaper)paper();else research(path[2]);
+ if(isPaper)paper(path[2]);else research(path[2]);
 }
 async function loadFeed(file){
  const endpoint='https://raw.githubusercontent.com/dylanmiao7/quant-lab-dashboard/main/';
@@ -342,8 +340,12 @@ async function sync(){
    ({dates,strategies,benchmark}=next);backtestError=false;
   }).catch(()=>{backtestError=true}),
   loadFeed('paper').then(data=>{
-   if(liveData&&Date.parse(data.updated)<Date.parse(liveData.updated))throw Error('Out of date');
-   liveData=performanceData.validatePaper(data);paperError=false;
+   const next=new Map();
+   for(const [key,record] of Object.entries(data.byStrategy||{[window.LAB.strategies[0].id]:data})){
+    if(reports.has(key)&&Date.parse(record.updated)<Date.parse(reports.get(key).updated))throw Error('Stale records');
+    next.set(key,performanceData.validatePaper(record));
+   }
+   reports=next;paperError=false;
   }).catch(()=>{paperError=true})
  ]);
  lastSync=Date.now();loading=false;render();
@@ -351,16 +353,16 @@ async function sync(){
 
 function method(){
  const sections=zh?[
- ['数据来源',`SPY 日线从 ${dates[0]} 到 ${dates.at(-1)}，共 ${dates.length.toLocaleString()} 个交易日。至 ${window.LAB.dates.at(-1)} 使用 Yahoo Finance 历史样本，之后按交易日加入 Alpaca SIP 复权日线。模拟盘单独读取 Alpaca Paper 成交和未复权收盘价。`],
- ['交易规则','三组策略均采用 20 日简单移动平均线，从回测首个交易日起每 1、5 或 10 个交易日检查一次。信号使用前一交易日收盘数据，按次日开盘价买入上浮 0.05%，卖出下调 0.05%。灰色虚线为买入持有 SPY。'],
+ ['数据来源',`SPY 日线从 ${dates[0]} 到 ${dates.at(-1)}，共 ${dates.length.toLocaleString()} 个交易日。至 ${window.LAB.dates.at(-1)} 原始 SPY 策略及基准使用 Yahoo Finance 历史样本，后续更新和新增策略使用 Alpaca SIP 复权日线。模拟盘单独读取 Alpaca Paper 成交和未复权收盘价。`],
+ ['交易规则','各策略的窗口、检查频率及交易规则详见策略详情。信号使用前一交易日收盘数据，按次日开盘价买入上浮 0.05%，卖出下调 0.05%。灰色虚线为买入持有 SPY。'],
  ['收益计算','每次开仓最多投入初始本金，超出部分保留现金。允许碎股，无杠杆。回测按复权价格近似股息再投，现金利息和税费按零计算。区间收益以区间前一交易日净值为起点，首日以本金为基准。回撤根据区间内收盘净值高点计算。夏普比率采用日收益、年化因子 √252 和零无风险利率。买卖各计一次成交。'],
- ['同期对比','仅日线策略在模拟盘运行。从 2026-12-30 起，用共同交易日比较模拟盘和日线回测。回测沿用之前的仓位，模拟盘从现金开始。模拟盘收益不含分红。两条曲线分别计算，收益差以百分点表示。'],
+ ['同期对比','每套策略独立记账，从各自启用后的首个交易日开始与同一策略的回测比较。回测沿用之前的仓位，模拟盘从现金开始。模拟盘收益不含分红。两条曲线分别计算，收益差以百分点表示。'],
  ['业绩说明','这里只展示历史回测和虚拟资金的模拟交易，未经审计，不构成投资建议或收益承诺。']
  ]:[
- ['Sources',`SPY daily bars cover ${dates[0]} to ${dates.at(-1)} across ${dates.length.toLocaleString('en-US')} sessions. Yahoo Finance provides the history through ${window.LAB.dates.at(-1)}. Adjusted Alpaca SIP bars extend it after each close. Paper returns use Alpaca Paper fills and unadjusted closes.`],
- ['Trading rules','Each strategy checks the 20-day simple moving average every 1, 5 or 10 trading sessions, starting on the first backtest date. Signals use the previous close. The backtest pays 0.05% above the next open on buys and receives 0.05% below it on sells. The dashed line tracks SPY buy and hold.'],
+ ['Sources',`SPY daily bars cover ${dates[0]} to ${dates.at(-1)} across ${dates.length.toLocaleString('en-US')} sessions. Yahoo Finance provides the original SPY history through ${window.LAB.dates.at(-1)}. New strategies and updates use adjusted Alpaca SIP bars. Paper returns use Alpaca Paper fills and unadjusted closes.`],
+ ['Trading rules','See each strategy for its signal and review frequency. Signals use the previous close. The backtest pays 0.05% above the next open on buys and receives 0.05% below it on sells. The dashed line tracks SPY buy and hold.'],
  ['Returns and risk','Entries use available cash up to the initial budget. The backtest allows fractional shares, uses no leverage and approximates reinvested dividends. Cash earns no interest. Fees and taxes are excluded. Returns use the prior close or the initial capital. Drawdown measures declines from the running peak. Sharpe uses daily returns, √252 and a zero risk-free rate. Each buy or sell counts once.'],
- ['Same-period comparison','Only the daily strategy runs on Alpaca Paper. Both series cover matching sessions from 2026-12-30. The backtest carries its existing position forward. Paper trading starts in cash and excludes dividends. The gap is paper return minus backtest return in percentage points.'],
+ ['Same-period comparison','Each paper strategy has its own ledger. Comparison starts at its first session and uses matching dates. The backtest carries its existing position forward. Paper trading starts in cash and excludes dividends. The gap is paper return minus backtest return in percentage points.'],
  ['Performance disclosure','Historical backtests and paper trades use hypothetical funds. Results are unaudited and do not constitute investment advice or a promise of returns.']
  ];
  modal(t('Data and methods','数据与计算方式'),sections.map(([heading,body])=>`<h3>${heading}</h3><p>${body}</p>`).join(''));

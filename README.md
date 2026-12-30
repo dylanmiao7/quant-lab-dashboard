@@ -1,13 +1,13 @@
 # Quant Lab
 
-[Strategy overview](https://quantlab-dm.pages.dev/) · [Paper trading](https://quantlab-dm.pages.dev/#/paper)
+[Overview](https://quantlab-dm.pages.dev/) · [SPY Trend](https://quantlab-dm.pages.dev/#/s/spy-20d) · [Paper trading](https://quantlab-dm.pages.dev/#/paper)
 
-The bilingual dashboard compares SPY trend strategies against buy and hold. It opens in English and remembers your language selection.
+The dashboard shows active strategies alongside SPY buy and hold. Strategy curves on the overview are historical backtests. The paper trading page shows orders and returns using virtual funds. Click a strategy for its rules and parameters.
 
-- `series.js` contains historical backtests through December 29, 2026.
-- `backtest.json` extends each series after the market closes.
-- `paper.json` contains SPY daily strategy orders, fills and normalized closing values from Alpaca Paper.
+- `series.js` contains the original SPY Trend and SPY buy-and-hold histories through December 29, 2026.
+- `backtest.json` extends the histories and supplies the active strategy catalog.
+- `paper.json` contains orders, fills and normalized closing values by strategy.
 
-GitHub Actions publishes the two data files independently. The Cloudflare Pages site reads them directly. Orders and fills use virtual funds. Results are unaudited and do not represent real-money performance.
+GitHub Actions publishes the two files independently. Cloudflare Pages hosts the interface. Updates may be delayed. Results are unaudited and do not represent real-money performance.
 
-[策略总览](https://quantlab-dm.pages.dev/)展示历史回测，[模拟盘](https://quantlab-dm.pages.dev/#/paper)展示虚拟资金的交易记录、收盘收益和同期对比。点击右上角「中文」切换语言。数据按交易日定时更新，可能延迟。
+点击右上角「中文」切换语言。策略总览展示历史回测，灰色虚线为同期买入并持有 SPY 的基准。点击策略查看详细参数，模拟盘按策略展示虚拟资金的交易记录和收益。

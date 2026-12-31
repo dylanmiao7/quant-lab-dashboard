@@ -54,14 +54,43 @@ const performanceData=(()=>{
   const history=line(nav.slice(start,start+days.length),start?nav[start-1]:1);
   return {days,paper,history,gap:paper.gain.at(-1)-history.gain.at(-1)};
  }
+ // Each bucket starts at the prior close. Subtract compounded returns, never daily gaps.
+ function calendar(days,a,b,start,end){
+  const years=new Map();
+  function span(first,last){
+   const r=nav=>nav[last]/(first?nav[first-1]:1)-1;
+   const strategy=r(a),spy=r(b);
+   return {from:days[first],to:days[last],strategy,spy,gap:strategy-spy};
+  }
+  for(let i=start;i<=end;){
+   const year=days[i].slice(0,4),month=Number(days[i].slice(5,7))-1;
+   if(!years.has(year))years.set(year,{year,first:i,months:Array(12).fill(null)});
+   const row=years.get(year),first=i;
+   while(i<end&&days[i+1].slice(0,7)===days[first].slice(0,7))i++;
+   row.months[month]=span(first,i);row.total=span(row.first,i);i++;
+  }
+  return Array.from(years.values()).reverse();
+ }
+ function episodes(draw){
+  const rows=[];
+  let event=null;
+  draw.forEach((v,i)=>{
+   if(!event&&v<0){event={start:i,depth:v,low:i,open:true};rows.push(event)}
+   if(!event)return;
+   event.end=i;
+   if(v<event.depth){event.depth=v;event.low=i}
+   if(v>=0){event.open=false;event=null}
+  });
+  return rows.sort((a,b)=>a.depth-b.depth);
+ }
  function csv(series,days,mode){
-  if(!['gain','draw'].includes(mode)||!series.length||
+  if(!['gain','draw','gap'].includes(mode)||!series.length||
      !series.every(s=>/^[a-z][a-z0-9-]*$/.test(s.id)&&s[mode].length===days.length&&s[mode].every(Number.isFinite))||
      !days.every(validDay))throw Error('Invalid export');
-  const header=['Date',...series.map(s=>s.id+(mode==='gain'?'_return_pct':'_drawdown_pct'))];
+  const header=['Date',...series.map(s=>s.id+(mode==='gap'?'_excess_pp':mode==='gain'?'_return_pct':'_drawdown_pct'))];
   const rows=days.map((d,i)=>[d,...series.map(s=>(s[mode][i]*100).toFixed(6))]);
   return [header,...rows].map(row=>row.join(',')).join('\r\n');
  }
- return {merge,validatePaper,line,compare,csv};
+ return {calendar,episodes,merge,validatePaper,line,compare,csv};
 })();
 if(typeof module!=='undefined')module.exports=performanceData;

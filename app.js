@@ -11,6 +11,7 @@ function localized(s){
 const $=sel=>document.querySelector(sel);
 const view=$('#view'),dialog=$('#dialog');
 const icons={
+ lab:'M9 3h6M10 3v6L4 19q-1 2 1 2h14q2 0 1-2L14 9V3M8 13h8',
  wave:'M2 13h4l3-9 5 16 3-9 2 2h3',
  book:'M12 6C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 2v14',
  chart:'M3 3v17h18M7 14l4-5 4 3 6-8',
@@ -138,7 +139,7 @@ function overviewRail(s,b,items){
   <div class="focusLabel">${t('Backtest return','回测累计收益')}${hint('total',help.total[0])}</div>
   <strong>${pct(s.total)}</strong>
   <dl>${stat('annual',pct(s.annual))}${stat('dd',pct(s.dd))}${stat('sharpe',s.sharpe)}${stat('gap',valueText(s.total-b.total,' pp'))}</dl>
-  <a class="spotLink" href="#/s/${s.id}">${t('Strategy details','策略详情')}${icon('right',16)}</a>
+  <div class="quickLinks"><a class="spotLink" href="#/s/${s.id}">${t('Strategy details','策略详情')}${icon('right',14)}</a><a class="spotLink" href="#/research/${s.id}">${icon('lab',15)}${t('Research','研究台')}</a></div>
  </section>
  <section class="panel live">
   <div class="row">${sectionTitle('wave',t('Paper trading','模拟盘'))}<span class="status ${p?.pending||stale?'waiting':''}">${status}</span></div>
@@ -187,6 +188,7 @@ function library(){
     <div class="cardCopy">
      <div class="cardTitle"><span class="badge">${icon(s.color,22)}</span><h2 id="name-${s.id}">${s.name}</h2></div>
      <p>${s.about}</p>
+     <div class="cardFacts"><div>${t('Max drawdown','最大回撤')}<b>${pct(s.dd)}</b></div><div>${t('Sharpe','夏普比率')}<b>${s.sharpe}</b></div></div>
      <span class="cardAction" id="open-${s.id}">${t('Strategy details','策略详情')}${icon('right',16)}</span>
     </div>
     <div class="cardChart">
@@ -207,7 +209,7 @@ function overviewStats(s){
  const label=k=>help[k][0]+hint(k,help[k][0]);
  const metric=(k,v)=>fact(label(k),v);
  const stats=metric('total',pct(s.total))+metric('annual',pct(s.annual))+metric('dd',pct(s.dd))+metric('sharpe',s.sharpe)+metric('count',s.count);
- const more=`<a class="heroLink" href="#/strategies">${icon('back',14)}${t('Strategy library','返回策略库')}</a>`;
+ const more=`<div class="detailActions"><a class="heroLink" href="#/strategies">${icon('back',14)}${t('Strategy library','返回策略库')}</a><a class="soft" href="#/research/${s.id}">${icon('lab',16)}${t('Test parameters','参数研究')}</a></div>`;
  return `<section class="hero"><div class="kicker"><span></span>${t('Historical backtest','历史回测')}<i></i>${s.symbol} · ETF</div>
  <div class="titleLine"><h1>${s.name}</h1>${more}</div>
  <p class="params">${s.symbol} · ${param(s)} · ${t('Long or cash','只做多或持有现金')}</p>
@@ -371,6 +373,9 @@ function mountPlot(series,days){
   const timeFormat=new Intl.DateTimeFormat(zh?'zh-CN':'en-US',{timeZone:'UTC',...(short&&N>500?{year:'numeric'}:{month:'short',...(N<=130?{day:'numeric'}:{year:'numeric'})})});
   for(let j=0;j<slots;j++){
    const k=slots===1?0:Math.round(j*(N-1)/(slots-1));
+   if(j>0&&j<slots-1){
+    ctx.strokeStyle=css('grid');ctx.setLineDash([2,5]);ctx.beginPath();ctx.moveTo(x(k),y0);ctx.lineTo(x(k),y1);ctx.stroke();
+   }
    ctx.textAlign=slots===1?'center':j===0?'left':j===slots-1?'right':'center';
    const maxLabel=slots>1?(x1-x0)/(slots-1)*.65:x1-x0;
    ctx.fillText(timeFormat.format(new Date(days[k])),x(k),height-10,maxLabel);
@@ -386,7 +391,7 @@ function mountPlot(series,days){
     const base=mode==='gap'?y(0):mode==='gain'?y1:y0;
     area.lineTo(x1,base);area.lineTo(x0,base);area.closePath();
     const g=ctx.createLinearGradient(0,mode==='gain'?Math.max(y0,y(Math.max(...s[mode])*100)-12):y1,0,base);
-    g.addColorStop(0,color+'50');g.addColorStop(.72,color+'18');g.addColorStop(1,color+'02');
+    g.addColorStop(0,color+'38');g.addColorStop(.72,color+'18');g.addColorStop(1,color+'02');
     ctx.fillStyle=g;ctx.fill(area);
    }
    ctx.setLineDash(secondary?[5,4]:[]);ctx.lineWidth=secondary?1.65:short?2:2.45;
@@ -556,6 +561,7 @@ async function share(){
  if(hidden.size)url.searchParams.set('hide',[...hidden].join(','));
  if(calendarMode!=='strategy')url.searchParams.set('calendar',calendarMode);
  try{
+  if(document.body.dataset.view==='research'){url.search='';url.hash=location.hash}
   await navigator.clipboard.writeText(url.href);
   $('#toast').textContent=t('Link copied','页面链接已复制');$('#toast').className='show';
   setTimeout(()=>$('#toast').className='',1800);
@@ -642,6 +648,8 @@ function language(){
  $('.brand').setAttribute('aria-label',t('Quant Lab home','Quant Lab 首页'));
  $('#overviewNav').innerHTML=icon('grid',16)+t('Overview','总览');
  $('#strategiesNav').innerHTML=icon('layers',17)+t('Strategies','策略库');
+ $('#workspaceLabel').textContent=t('Workspace','工作区');
+ $('#researchNav').innerHTML=icon('lab',17)+t('Research','研究台');
  $('#paperNav').innerHTML=icon('wave',17)+t('Paper trading','模拟盘');
  $('#methodNav').innerHTML=icon('book',16)+t('Methodology','回测说明');
  $('.tools .icon').setAttribute('aria-label',t('Toggle theme','切换配色'));
@@ -713,11 +721,21 @@ function paper(id){
  <div class="caption">${t('Prices are average fills in USD. Pending orders show submission time. Filled orders show execution time. Returns use Alpaca paper fills and regular-session closes, excluding dividends, taxes, fees and cash interest. Updates may be delayed. These results use virtual funds and are unaudited.','待成交记录采用提交时间，已成交记录采用成交时间。按 Alpaca 模拟成交均价和常规时段收盘价估值，未计分红、税费和现金利息。数据按交易日定时更新，可能延迟。虚拟资金结果未经审计，不能代表真实投资业绩。')}</div></section>`;
  if(span.length>1)mountPlot(series,span);
 }
+function updateSidebar(path){
+ const label=t('Strategies','跟踪策略');
+ $('#sideList').innerHTML=`<div class="sideLabel">${label}<small>${strategies.length}</small></div>`+strategies.map(raw=>{
+  const s=localized(raw),vs=s.nav.slice(-64),lo=Math.min(...vs),hi=Math.max(...vs);
+  const d=vs.map((v,i)=>(i?'L':'M')+(80*i/(vs.length-1)).toFixed(1)+' '+(2+18*(hi-v)/(hi-lo||1)).toFixed(1)).join('');
+  return `<a class="ticker ${path[2]===s.id?'current':''}" href="#/s/${s.id}" style="--series:var(--${s.color})">
+  <span>${s.name}</span><svg viewBox="0 0 80 22" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></svg>
+  <small>${t('64 sessions','64 个交易日')}</small><b>${pct(vs.at(-1)/s.nav.at(-65)-1)}</b></a>`;
+ }).join('');
+}
 function render(){
  plot?.disconnect();plot=null;
  const path=location.hash.split('/'),isPaper=path[1]==='paper';
  const route=path[1]||'';
- const tab=({s:'strategies',strategies:'strategies',methodology:'method',paper:'paper'})[route]||'overview';
+ const tab=({research:'research',s:'strategies',strategies:'strategies',methodology:'method',paper:'paper'})[route]||'overview';
  for(const a of document.querySelectorAll('nav a')){
   const selected=a.id===tab+'Nav';
   a.classList.toggle('active',selected);
@@ -728,6 +746,9 @@ function render(){
 
  const action=active?.dataset?.action,key=active?.dataset?.id;
  document.body.dataset.view=route==='s'?'details':tab;
+ updateSidebar(path);
+ if(tab==='research'){ResearchDesk.open(view,path[2],zh);return}
+ ResearchDesk.close();
  if(isPaper)paper(path[2]);
  else if(route==='strategies')library();
  else if(route==='methodology')method();
@@ -790,7 +811,7 @@ function method(){
  <aside class="panel pad"><h2>${t('Metric guide','指标释义')}</h2><dl>${definitions}</dl></aside></div>`;
 }
 language();
-try{theme(localStorage.getItem('ql-color')||'light')}catch{theme('light')}
+try{theme(localStorage.getItem('ql-color')||'dark')}catch{theme('dark')}
 sync();
 function refreshIfDue(){
  if(!document.hidden&&Date.now()-lastSync>=295000)sync();

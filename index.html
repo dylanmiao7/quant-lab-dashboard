@@ -8,17 +8,20 @@
   <meta property="og:title" content="Quant Research Lab">
   <meta property="og:description" content="Historical backtests and independent paper trading records.">
   <title>Quant Research Lab</title>
-  <link rel="icon" type="image/svg+xml" href="mark.svg?v=insight2">
+  <link rel="icon" type="image/svg+xml" href="mark.svg?v=desk2">
   <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=insight2">
-  <script defer src="series.js?v=insight2"></script>
-  <script defer src="performance.js?v=insight2"></script>
-  <script defer src="app.js?v=insight2"></script>
+  <link rel="stylesheet" href="style.css?v=desk2">
+  <script defer src="series.js?v=desk2"></script>
+  <script defer src="performance.js?v=desk2"></script>
+  <script defer src="replay.js?v=desk2"></script>
+  <script defer src="research.js?v=desk2"></script>
+  <script defer src="app.js?v=desk2"></script>
 </head>
 <body>
 <header><div class="wrap bar">
-  <a class="brand" href="#/" aria-label="Quant Lab home"><img src="mark.svg?v=insight2" alt="">Quant Lab</a>
-  <nav><a href="#/" id="overviewNav">Overview</a><a href="#/strategies" id="strategiesNav">Strategies</a><a href="#/paper" id="paperNav">Paper trading</a><a href="#/methodology" id="methodNav">Methodology</a></nav>
+  <a class="brand" href="#/" aria-label="Quant Lab home"><img src="mark.svg?v=desk2" alt="">Quant Lab</a>
+  <div id="workspaceLabel" class="sideLabel"></div><nav><a href="#/" id="overviewNav">Overview</a><a href="#/strategies" id="strategiesNav">Strategies</a><a href="#/research" id="researchNav">Research</a><a href="#/paper" id="paperNav">Paper trading</a><a href="#/methodology" id="methodNav">Methodology</a></nav>
+  <div id="sideList"></div>
   <div class="tools">
     <button id="language" data-action="language" lang="zh-CN">中文</button>
     <button data-action="theme" class="icon" aria-label="Toggle theme"></button>

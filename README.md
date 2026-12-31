@@ -1,6 +1,6 @@
 # Quant Lab
 
-[Overview](https://qntlab.pages.dev/) · [SPY Trend](https://qntlab.pages.dev/#/s/spy-20d) · [Paper trading](https://qntlab.pages.dev/#/paper)
+[Overview](https://qntlab.pages.dev/) · [SPY Trend](https://qntlab.pages.dev/#/s/spy-20d) · [Research](https://qntlab.pages.dev/#/research) · [Paper trading](https://qntlab.pages.dev/#/paper)
 
 This repository supplies the frontend for [qntlab.pages.dev](https://qntlab.pages.dev/). The Cloudflare Pages project is `qntlab` (Direct Upload). Its production deployment records reference this repository and the deployed commit. Data updates do not require a new deployment.
 
@@ -10,6 +10,13 @@ The dashboard shows active strategies alongside SPY buy and hold. Strategy curve
 - `backtest.json` extends the histories and supplies the active strategy catalog.
 - `paper.json` contains orders, fills and normalized closing values by strategy.
 
-GitHub Actions publishes the two files independently. Cloudflare Pages hosts the interface. Updates may be delayed. Results are unaudited and do not represent real-money performance.
+GitHub Actions updates the public data snapshots independently. Cloudflare Pages hosts the interface. Updates may be delayed. Results are unaudited and do not represent real-money performance.
 
-点击右上角「中文」切换语言。策略总览展示历史回测，灰色虚线为同期买入并持有 SPY 的基准。点击策略查看详细参数，模拟盘按策略展示虚拟资金的交易记录和收益。
+点击「中文」切换语言。策略总览展示历史回测，灰色虚线为同期买入并持有 SPY 的基准。点击策略查看详细参数，模拟盘按策略展示虚拟资金的交易记录和收益。
+
+
+## Research
+
+[Research](https://qntlab.pages.dev/#/research) uses a fixed historical sample from 2022-01-03 through 2026-12-29. The overview can include newer closes. Use the parameter map to change lookback and review interval, then compare exposure, slippage and the effects of changing the start day. The share link preserves the selected parameters. Research changes cannot submit orders.
+
+The original SPY sample is stored in spy-research.json. The research directory indexes additional public studies. All figures use a hypothetical $20,000 starting value. Backtest results are in-sample and unaudited.

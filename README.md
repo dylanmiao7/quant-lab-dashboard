@@ -2,6 +2,8 @@
 
 [Overview](https://qntlab.pages.dev/) · [SPY Trend](https://qntlab.pages.dev/#/s/spy-20d) · [Paper trading](https://qntlab.pages.dev/#/paper)
 
+This repository supplies the frontend for [qntlab.pages.dev](https://qntlab.pages.dev/). The Cloudflare Pages project is `qntlab` (Direct Upload). Its production deployment records reference this repository and the deployed commit. Data updates do not require a new deployment.
+
 The dashboard shows active strategies alongside SPY buy and hold. Strategy curves on the overview are historical backtests. The paper trading page shows orders and returns using virtual funds. Click a strategy for its rules and parameters.
 
 - `series.js` contains the original SPY Trend and SPY buy-and-hold histories through December 29, 2026.

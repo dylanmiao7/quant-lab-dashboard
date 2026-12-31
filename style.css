@@ -431,6 +431,9 @@ body[data-view=paper] .plotbox{margin-top:20px}
 
 /* Lab overview, strategy library and methodology */
 footer a{color:var(--sub);font-weight:550}
+.footerLinks{display:flex;align-items:center;gap:12px}
+.footerLinks a+a{border-left:1px solid var(--edge);padding-left:12px}
+.footerLinks a:hover{text-decoration:underline;text-underline-offset:3px}
 body[data-view=overview]{--mast:210px}
 body[data-view=strategies],body[data-view=method]{--mast:205px}
 .labHero .titleLine h1{font-size:clamp(46px,4.55vw,66px)}
